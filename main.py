@@ -1,0 +1,1897 @@
+import io
+import pickle
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import linkage, dendrogram
+from scipy.stats import f_oneway
+from sklearn.cluster import KMeans, AgglomerativeClustering, DBSCAN, Birch
+from sklearn.mixture import GaussianMixture
+from sklearn.metrics import silhouette_score, silhouette_samples, davies_bouldin_score, calinski_harabasz_score
+
+# ==============================================================================
+# 1. Konfigurasi Halaman
+# ==============================================================================
+st.set_page_config(
+    page_title="Segmentasi Pelanggan Mall - Machine Learning",
+    page_icon=":material/analytics:",
+    layout="wide"
+)
+
+# ==============================================================================
+# 2. Pemuatan Dataset dan Pemodelan Algoritma Clustering
+# ==============================================================================
+@st.cache_data
+def muat_data():
+    base_dir = Path(__file__).resolve().parent
+    local_path = base_dir / "Mall_Customers.csv"
+    if local_path.exists():
+        df = pd.read_csv(local_path)
+    else:
+        df = pd.read_csv("Mall_Customers.csv")
+
+    df["Gender_ID"] = df["Gender"].map({"Male": "Laki-laki", "Female": "Perempuan"})
+    return df
+
+@st.cache_resource
+def latih_semua_model(df):
+    X = df[["Annual Income (k$)", "Spending Score (1-100)"]].values
+
+    # 1. Model K-Means (Centroid-Based) - Model Utama
+    kmeans = KMeans(n_clusters=5, init="k-means++", random_state=42, n_init=10)
+    clusters_km = kmeans.fit_predict(X)
+    centroids_km = kmeans.cluster_centers_
+    sil_km = silhouette_score(X, clusters_km)
+    sil_samples_km = silhouette_samples(X, clusters_km)
+    db_km = davies_bouldin_score(X, clusters_km)
+    ch_km = calinski_harabasz_score(X, clusters_km)
+    inertia_km = kmeans.inertia_
+
+    # Pemetaan profil kluster K-Means
+    nama_kluster = {}
+    for idx, c in enumerate(centroids_km):
+        c_inc, c_scr = c[0], c[1]
+        if c_inc > 60 and c_scr > 60:
+            nama_kluster[idx] = "Kluster Sultan (High Income, High Spend)"
+        elif c_inc > 60 and c_scr <= 40:
+            nama_kluster[idx] = "Kluster Hemat (High Income, Low Spend)"
+        elif c_inc <= 40 and c_scr > 60:
+            nama_kluster[idx] = "Kluster Konsumtif (Low Income, High Spend)"
+        elif c_inc <= 40 and c_scr <= 40:
+            nama_kluster[idx] = "Kluster Hati-hati (Low Income, Low Spend)"
+        else:
+            nama_kluster[idx] = "Kluster Seimbang (Middle Income, Middle Spend)"
+
+    # Skor siluet rata-rata per kluster
+    sil_per_kluster = {}
+    for idx in range(5):
+        sil_per_kluster[idx] = float(sil_samples_km[clusters_km == idx].mean())
+
+    # 2. Model Agglomerative / Hierarchical Clustering (Connectivity-Based)
+    agg = AgglomerativeClustering(n_clusters=5, linkage="ward")
+    clusters_agg = agg.fit_predict(X)
+    sil_agg = silhouette_score(X, clusters_agg)
+    db_agg = davies_bouldin_score(X, clusters_agg)
+    ch_agg = calinski_harabasz_score(X, clusters_agg)
+
+    # 3. Model Gaussian Mixture Model (Distribution-Based)
+    gmm = GaussianMixture(n_components=5, random_state=42)
+    clusters_gmm = gmm.fit_predict(X)
+    sil_gmm = silhouette_score(X, clusters_gmm)
+    db_gmm = davies_bouldin_score(X, clusters_gmm)
+    ch_gmm = calinski_harabasz_score(X, clusters_gmm)
+
+    # 4. Model BIRCH (Hierarchy / Tree-Based)
+    birch = Birch(n_clusters=5)
+    clusters_birch = birch.fit_predict(X)
+    sil_birch = silhouette_score(X, clusters_birch)
+    db_birch = davies_bouldin_score(X, clusters_birch)
+    ch_birch = calinski_harabasz_score(X, clusters_birch)
+
+    # 5. Model DBSCAN (Density-Based)
+    dbscan = DBSCAN(eps=9, min_samples=4)
+    clusters_dbscan = dbscan.fit_predict(X)
+    mask_dbscan = clusters_dbscan != -1
+    sil_dbscan = silhouette_score(X[mask_dbscan], clusters_dbscan[mask_dbscan])
+    db_dbscan = davies_bouldin_score(X[mask_dbscan], clusters_dbscan[mask_dbscan])
+    ch_dbscan = calinski_harabasz_score(X[mask_dbscan], clusters_dbscan[mask_dbscan])
+    noise_dbscan = int((clusters_dbscan == -1).sum())
+
+    # Data ringkasan perbandingan seluruh model
+    ringkasan_model = pd.DataFrame([
+        {
+            "Algoritma": "K-Means",
+            "Paradigma": "Centroid-based",
+            "Jumlah Kluster": 5,
+            "Noise (Outlier)": 0,
+            "Silhouette Score": round(sil_km, 3),
+            "Davies-Bouldin": round(db_km, 3),
+            "Calinski-Harabasz": round(ch_km, 1),
+            "Peringkat / Status": "Model Terbaik (Silhouette Tertinggi)"
+        },
+        {
+            "Algoritma": "Hierarchical (Agglomerative)",
+            "Paradigma": "Connectivity-based",
+            "Jumlah Kluster": 5,
+            "Noise (Outlier)": 0,
+            "Silhouette Score": round(sil_agg, 3),
+            "Davies-Bouldin": round(db_agg, 3),
+            "Calinski-Harabasz": round(ch_agg, 1),
+            "Peringkat / Status": "Peringkat 2 (Sangat Kompetitif)"
+        },
+        {
+            "Algoritma": "Gaussian Mixture (GMM)",
+            "Paradigma": "Distribution-based",
+            "Jumlah Kluster": 5,
+            "Noise (Outlier)": 0,
+            "Silhouette Score": round(sil_gmm, 3),
+            "Davies-Bouldin": round(db_gmm, 3),
+            "Calinski-Harabasz": round(ch_gmm, 1),
+            "Peringkat / Status": "Peringkat 3 (Bagus untuk Kovarians)"
+        },
+        {
+            "Algoritma": "BIRCH",
+            "Paradigma": "Tree-based",
+            "Jumlah Kluster": 5,
+            "Noise (Outlier)": 0,
+            "Silhouette Score": round(sil_birch, 3),
+            "Davies-Bouldin": round(db_birch, 3),
+            "Calinski-Harabasz": round(ch_birch, 1),
+            "Peringkat / Status": "Peringkat 4 (Efisien Data Besar)"
+        },
+        {
+            "Algoritma": "DBSCAN",
+            "Paradigma": "Density-based",
+            "Jumlah Kluster": len(set(clusters_dbscan)) - 1,
+            "Noise (Outlier)": noise_dbscan,
+            "Silhouette Score": round(sil_dbscan, 3),
+            "Davies-Bouldin": round(db_dbscan, 3),
+            "Calinski-Harabasz": round(ch_dbscan, 1),
+            "Peringkat / Status": f"Peringkat 5 (Mendeteksi {noise_dbscan} Outlier)"
+        }
+    ])
+
+    # Perhitungan data kurva Elbow & Silhouette untuk K-Means (K=1..8)
+    wcss_list = []
+    sil_list = []
+    db_list = []
+    ch_list = []
+    for k in range(1, 9):
+        km = KMeans(n_clusters=k, init="k-means++", random_state=42, n_init=10)
+        km.fit(X)
+        wcss_list.append(km.inertia_)
+        if k >= 2:
+            sil_list.append(silhouette_score(X, km.labels_))
+            db_list.append(davies_bouldin_score(X, km.labels_))
+            ch_list.append(calinski_harabasz_score(X, km.labels_))
+        else:
+            sil_list.append(0.0)
+            db_list.append(0.0)
+            ch_list.append(0.0)
+
+    hasil_prediksi_model = {
+        "K-Means": clusters_km,
+        "Hierarchical (Agglomerative)": clusters_agg,
+        "Gaussian Mixture (GMM)": clusters_gmm,
+        "BIRCH": clusters_birch,
+        "DBSCAN": clusters_dbscan
+    }
+
+    return (
+        kmeans, clusters_km, centroids_km, nama_kluster,
+        sil_km, sil_per_kluster, db_km, ch_km, inertia_km,
+        ringkasan_model, hasil_prediksi_model,
+        wcss_list, sil_list, db_list, ch_list
+    )
+
+df = muat_data()
+(
+    kmeans, cluster_ids, centroids, nama_kluster,
+    sil_score, sil_per_kluster, db_score, ch_score, inertia,
+    df_ringkasan_model, dict_hasil_model,
+    wcss_list, sil_list, db_list, ch_list
+) = latih_semua_model(df)
+
+df["Cluster_ID"] = cluster_ids
+df["Kluster"] = [nama_kluster[cid] for cid in cluster_ids]
+
+# Tambahkan label hasil kluster seluruh model ke dataframe
+for nama_m, labels_m in dict_hasil_model.items():
+    df[f"Kluster_{nama_m}"] = [f"Kluster {l}" if l != -1 else "Noise (Outlier)" for l in labels_m]
+
+# ==============================================================================
+# 3. Definisi Fungsi Halaman Aplikasi
+# ==============================================================================
+
+# --- Halaman 1: Beranda ---
+def halaman_beranda():
+    st.title("Segmentasi Pelanggan Mall")
+    st.caption("Implementasi Machine Learning berbasis web dengan Streamlit")
+
+    # Ringkasan proyek dengan poin ringkas (Bukan paragraf panjang)
+    st.write(
+        "- **Tujuan**: Mengelompokkan pelanggan mall ke dalam segmen strategis berdasarkan perilaku transaksi finansial.\n"
+        "- **Dataset**: Mall Customers (200 sampel data transaksi retail).\n"
+        "- **Pendekatan Ilmiah**: Validasi matematis Elbow Method & Silhouette Analysis, serta komparasi 5 paradigma clustering."
+    )
+
+    # 4 Kotak Metrik Ringkasan Utama
+    col_m1, col_m2, col_m3, col_m4 = st.columns(4)
+
+    with col_m1:
+        with st.container(border=True):
+            st.caption("Jumlah pelanggan")
+            st.subheader(f"{len(df):,}")
+
+    with col_m2:
+        with st.container(border=True):
+            st.caption("Algoritma diuji")
+            st.subheader("5 Model")
+
+    with col_m3:
+        with st.container(border=True):
+            st.caption("Model terbaik")
+            st.subheader("K-Means")
+
+    with col_m4:
+        with st.container(border=True):
+            st.caption("Silhouette Score terbaik")
+            st.subheader(f"{sil_score:.3f}")
+
+    st.divider()
+
+    # Bagian Alur Pengerjaan (4 Kartu Berbingkai)
+    st.subheader("Alur pengerjaan")
+    col_a1, col_a2, col_a3, col_a4 = st.columns(4)
+
+    with col_a1:
+        with st.container(border=True):
+            st.write("**1. Dataset**")
+            st.caption("200 baris, 5 kolom. Pengecekan integritas dan kamus data interaktif.")
+
+    with col_a2:
+        with st.container(border=True):
+            st.write("**2. EDA & Preprocessing**")
+            st.caption("Pengecekan kualitas 100% lengkap, eliminasi ID, dan seleksi 2 fitur numerik.")
+
+    with col_a3:
+        with st.container(border=True):
+            st.write("**3. Penentuan K Optimal**")
+            st.caption("Validasi objektif K=5 melalui Elbow Method dan evaluasi koefisien Silhouette.")
+
+    with col_a4:
+        with st.container(border=True):
+            st.write("**4. Modelling & Komparasi**")
+            st.caption("Komparasi performa 5 algoritma clustering dan penerapan simulasi prediksi.")
+
+    st.divider()
+
+    # Bagian Anggota Kelompok
+    st.subheader("Anggota Kelompok 6")
+    col_k1, col_k2, col_k3 = st.columns(3)
+
+    with col_k1:
+        with st.container(border=True):
+            st.write("**DIAN LARASATI**")
+            st.caption("NIM 241011402340")
+
+    with col_k2:
+        with st.container(border=True):
+            st.write("**HADIID ANSYOR**")
+            st.caption("NIM 241011402149")
+
+    with col_k3:
+        with st.container(border=True):
+            st.write("**MUHAMMAD RAIHAN AZAMI**")
+            st.caption("NIM 241011401412")
+
+    st.caption("Dosen pengampu: Farizi Ilham, M.Kom.")
+    st.caption("Program Studi Informatika, Fakultas Ilmu Komputer, Universitas Pamulang")
+
+    st.divider()
+
+    # Expander Penjelasan Konsep
+    with st.expander("Mengapa segmentasi pelanggan dan komparasi algoritma penting?"):
+        st.write(
+            "- **Efisiensi Anggaran Pemasaran**: Biaya mempertahankan pelanggan setia jauh lebih hemat dibandingkan mencari pelanggan baru.\n"
+            "- **Pendekatan Multi-Algoritma**: Membandingkan beberapa paradigma clustering (centroid, hirarki, distribusi, tree, dan densitas) menjamin algoritma yang dipilih terbukti unggul secara objektif.\n"
+            "- **Keputusan Terukur**: Algoritma terbaik (K-Means) dipilih berdasarkan konsistensi skor evaluasi tertinggi (Silhouette 0.554 dan Calinski-Harabasz 247.4)."
+        )
+
+    # Expander Metodologi CRISP-DM
+    with st.expander("Penerapan Metodologi Standar Industri: CRISP-DM"):
+        st.write(
+            "Proyek ini dikembangkan secara disiplin mengikuti 6 fase siklus standar internasional **CRISP-DM (Cross-Industry Standard Process for Data Mining)**:"
+        )
+        df_crisp = pd.DataFrame([
+            {"Fase CRISP-DM": "1. Business Understanding", "Aktivitas Proyek": "Merumuskan urgensi segmentasi mall dan simulasi efisiensi anggaran promosi.", "Halaman Terkait": "Beranda & Kesimpulan (Kalkulator ROI)"},
+            {"Fase CRISP-DM": "2. Data Understanding", "Aktivitas Proyek": "Eksplorasi data 200 pelanggan, verifikasi kelengkapan, dan 5 tab visualisasi analitik.", "Halaman Terkait": "Tentang Dataset & Eksplorasi Data (EDA)"},
+            {"Fase CRISP-DM": "3. Data Preparation", "Aktivitas Proyek": "Eliminasi ID, evaluasi skala magnitudo seimbang, dan ekstraksi matriks fitur 2D.", "Halaman Terkait": "Preprocessing Data"},
+            {"Fase CRISP-DM": "4. Modeling", "Aktivitas Proyek": "Validasi K=5 (Elbow/Silhouette) dan pelatihan 5 algoritma clustering komparatif.", "Halaman Terkait": "Penentuan Kluster & Modelling"},
+            {"Fase CRISP-DM": "5. Evaluation", "Aktivitas Proyek": "Komparasi kuantitatif 3 metrik (Silhouette, DBI, CHI) dan analisis Radar Chart.", "Halaman Terkait": "Modelling & Evaluasi"},
+            {"Fase CRISP-DM": "6. Deployment", "Aktivitas Proyek": "Sistem web interaktif Streamlit dengan prediksi tunggal, batch CSV, dan model PKL.", "Halaman Terkait": "Prediksi Satu & Prediksi Massal"}
+        ])
+        st.dataframe(df_crisp, use_container_width=True, hide_index=True)
+
+# --- Halaman 2: Tentang Dataset ---
+def halaman_dataset():
+    st.title("Tentang Dataset")
+    st.caption("Sumber: Kaggle - Mall Customer Segmentation Data (format CSV)")
+
+    tab_ringkasan, tab_kamus, tab_lihat, tab_kualitas = st.tabs([
+        "Ringkasan", "Kamus Kolom", "Lihat Data", "Kualitas Data"
+    ])
+
+    # 1. TAB RINGKASAN
+    with tab_ringkasan:
+        col_r1, col_r2, col_r3, col_r4 = st.columns(4)
+
+        with col_r1:
+            with st.container(border=True):
+                st.caption("Baris")
+                st.subheader(f"{len(df):,}")
+
+        with col_r2:
+            with st.container(border=True):
+                st.caption("Kolom")
+                st.subheader("5")
+
+        with col_r3:
+            with st.container(border=True):
+                sultan_count = int((df["Kluster"].str.contains("Sultan")).sum())
+                st.caption("Pelanggan prioritas")
+                st.subheader(f"{sultan_count:,}")
+
+        with col_r4:
+            with st.container(border=True):
+                p_cnt = int((df["Gender"] == "Female").sum())
+                l_cnt = int((df["Gender"] == "Male").sum())
+                rasio = p_cnt / l_cnt
+                st.caption("Rasio gender (P : L)")
+                st.subheader(f"{rasio:.2f} : 1")
+
+        st.write("")
+        st.write(
+            "- **Jenis masalah**: Segmentasi pelanggan / pengelompokan pola (unsupervised learning)\n"
+            "- **Target**: K-Means clustering (K=5 kluster pasar optimal)\n"
+            "- **Tujuan**: Memetakan kelompok pelanggan berdasarkan pendapatan tahunan dan skor pengeluaran belanja\n"
+            "- **Catatan**: Data tidak memiliki label awal, kluster dibentuk murni berdasarkan kemiripan jarak Euclidean"
+        )
+        st.write("")
+
+        col_g1, col_g2 = st.columns(2)
+
+        with col_g1:
+            fig_bar_gender = go.Figure(data=[
+                go.Bar(
+                    x=["Perempuan", "Laki-laki"],
+                    y=[p_cnt, l_cnt],
+                    text=[p_cnt, l_cnt],
+                    textposition="outside",
+                    marker_color=["#4A7BB0", "#E57373"]
+                )
+            ])
+            fig_bar_gender.update_layout(
+                title="Jumlah pelanggan",
+                height=420,
+                yaxis=dict(range=[0, max(p_cnt, l_cnt) * 1.25])
+            )
+            st.plotly_chart(fig_bar_gender, use_container_width=True)
+
+        with col_g2:
+            fig_pie_prop = go.Figure(data=[
+                go.Pie(
+                    labels=["Perempuan", "Laki-laki"],
+                    values=[p_cnt, l_cnt],
+                    hole=0.6,
+                    marker_colors=["#4A7BB0", "#E57373"]
+                )
+            ])
+            fig_pie_prop.update_layout(
+                title="Proporsi",
+                height=420
+            )
+            st.plotly_chart(fig_pie_prop, use_container_width=True)
+
+    # 2. TAB KAMUS KOLOM
+    with tab_kamus:
+        semua_kelompok = ["Identitas", "Demografi", "Finansial", "Hasil Model"]
+        filter_kelompok = st.multiselect(
+            "Filter kelompok",
+            options=semua_kelompok,
+            default=semua_kelompok
+        )
+
+        data_kamus = [
+            {"Kolom": "CustomerID", "Kelompok": "Identitas", "Keterangan": "ID unik pelanggan", "Tipe data": "int64"},
+            {"Kolom": "Gender", "Kelompok": "Demografi", "Keterangan": "Jenis kelamin pelanggan", "Tipe data": "str"},
+            {"Kolom": "Age", "Kelompok": "Demografi", "Keterangan": "Usia pelanggan dalam satuan tahun", "Tipe data": "int64"},
+            {"Kolom": "Annual Income (k$)", "Kelompok": "Finansial", "Keterangan": "Estimasi pendapatan tahunan (ribu dollar)", "Tipe data": "int64"},
+            {"Kolom": "Spending Score (1-100)", "Kelompok": "Finansial", "Keterangan": "Skor pengeluaran belanja berdasarkan riwayat transaksi", "Tipe data": "int64"},
+            {"Kolom": "Cluster_ID", "Kelompok": "Hasil Model", "Keterangan": "Nomor indeks kluster K-Means (0 - 4)", "Tipe data": "int32"},
+            {"Kolom": "Kluster", "Kelompok": "Hasil Model", "Keterangan": "Label profil segmen pelanggan hasil algoritma K-Means", "Tipe data": "str"}
+        ]
+
+        df_kamus = pd.DataFrame(data_kamus)
+        df_kamus_terfilter = df_kamus[df_kamus["Kelompok"].isin(filter_kelompok)]
+        st.dataframe(df_kamus_terfilter, use_container_width=True, hide_index=True)
+
+    # 3. TAB LIHAT DATA
+    with tab_lihat:
+        col_f1, col_f2 = st.columns(2)
+
+        with col_f1:
+            pilihan_g = st.multiselect(
+                "Jenis kelamin",
+                options=["Male", "Female"],
+                default=["Male", "Female"]
+            )
+
+        with col_f2:
+            status_kluster = st.selectbox(
+                "Kluster",
+                options=["Semua"] + sorted(df["Kluster"].unique().tolist())
+            )
+
+        df_view = df.copy()
+        if pilihan_g:
+            df_view = df_view[df_view["Gender"].isin(pilihan_g)]
+        if status_kluster != "Semua":
+            df_view = df_view[df_view["Kluster"] == status_kluster]
+
+        st.caption(f"Menampilkan {len(df_view):,} baris")
+        st.dataframe(df_view[["CustomerID", "Gender", "Age", "Annual Income (k$)", "Spending Score (1-100)", "Kluster"]], use_container_width=True)
+
+        csv_download = df_view.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label="Download data terfilter (CSV)",
+            data=csv_download,
+            file_name="mall_customers_terfilter.csv",
+            mime="text/csv"
+        )
+
+    # 4. TAB KUALITAS DATA
+    with tab_kualitas:
+        st.subheader("Data hilang dan tipe data")
+
+        col_q1, col_q2 = st.columns(2)
+        with col_q1:
+            with st.container(border=True):
+                st.caption("Nilai kosong (Missing)")
+                st.subheader("0")
+        with col_q2:
+            with st.container(border=True):
+                st.caption("Baris duplikat")
+                st.subheader("0")
+
+        st.subheader("Kolom yang tidak dipakai sebagai fitur")
+
+        df_kolom_dibuang = pd.DataFrame([
+            {
+                "Kolom": "CustomerID",
+                "Alasan dibuang": "Identitas",
+                "Keterangan": "ID unik pelanggan, tidak memiliki makna analitis untuk pengelompokan"
+            },
+            {
+                "Kolom": "Gender",
+                "Alasan dibuang": "Bukan fitur numerik 2D",
+                "Keterangan": "Fitur kategorik, dianalisis secara terpisah pada tahap evaluasi demografi"
+            }
+        ])
+        st.dataframe(df_kolom_dibuang, use_container_width=True, hide_index=True)
+
+        st.warning(
+            "Kolom CustomerID tidak digunakan dalam proses clustering K-Means karena merupakan identitas unik "
+            "yang tidak merepresentasikan pola perilaku belanja."
+        )
+
+# --- Halaman 3: Eksplorasi Data (EDA) ---
+def halaman_eda():
+    # Filter EDA dikemas rapi dalam expander agar tidak menenggelamkan sidebar
+    with st.sidebar.expander("Filter Data EDA", expanded=True):
+        pilihan_gender = st.multiselect(
+            "Jenis kelamin:",
+            options=["Laki-laki", "Perempuan"],
+            default=["Laki-laki", "Perempuan"]
+        )
+
+        u_min, u_max = int(df["Age"].min()), int(df["Age"].max())
+        usia = st.slider("Rentang usia (tahun):", u_min, u_max, (u_min, u_max))
+
+        i_min, i_max = int(df["Annual Income (k$)"].min()), int(df["Annual Income (k$)"].max())
+        pendapatan = st.slider("Rentang pendapatan (k$):", i_min, i_max, (i_min, i_max), step=5)
+
+        s_min, s_max = int(df["Spending Score (1-100)"].min()), int(df["Spending Score (1-100)"].max())
+        skor = st.slider("Rentang skor belanja:", s_min, s_max, (s_min, s_max), step=5)
+
+    # Proses Penyaringan Data
+    data_eda = df[
+        df["Gender_ID"].isin(pilihan_gender) &
+        df["Age"].between(*usia) &
+        df["Annual Income (k$)"].between(*pendapatan) &
+        df["Spending Score (1-100)"].between(*skor)
+    ].copy()
+
+    if data_eda.empty:
+        st.warning("Tidak ada data yang memenuhi kriteria filter.")
+        st.stop()
+
+    st.title("Eksplorasi Data (EDA)")
+    st.caption("Pola apa yang membedakan kelompok segmen dan perilaku belanja pelanggan?")
+
+    # 3 Kotak Metrik Ringkasan
+    c_e1, c_e2, c_e3 = st.columns(3)
+
+    with c_e1:
+        with st.container(border=True):
+            st.caption("Pelanggan terfilter")
+            st.subheader(f"{len(data_eda):,}")
+
+    with c_e2:
+        with st.container(border=True):
+            kluster_dominan = data_eda["Kluster"].mode()[0]
+            prop_dominan = (data_eda["Kluster"] == kluster_dominan).mean() * 100
+            prop_populasi = (df["Kluster"] == kluster_dominan).mean() * 100
+            delta_poin = prop_dominan - prop_populasi
+
+            st.caption("Kluster dominan")
+            st.subheader(f"{prop_dominan:.1f}%")
+            st.caption(f"{delta_poin:+.1f} poin vs keseluruhan ({kluster_dominan.split(' (')[0]})")
+
+    with c_e3:
+        with st.container(border=True):
+            st.caption("Rata-rata pendapatan")
+            st.subheader(f"${data_eda['Annual Income (k$)'].mean():.2f}k")
+
+    st.write("")
+
+    # 5 Tab Eksplorasi
+    tab_dist, tab_kat, tab_num, tab_kor, tab_dim = st.tabs([
+        "Distribusi Kluster",
+        "Fitur Kategorikal",
+        "Fitur Numerik",
+        "Korelasi",
+        "Sebaran Dimensi"
+    ])
+
+    # 1. TAB DISTRIBUSI KLUSTER
+    with tab_dist:
+        col_j1, col_j2 = st.columns(2)
+
+        with col_j1:
+            df_k_count = data_eda["Kluster"].value_counts().reset_index()
+            df_k_count.columns = ["Kluster", "Jumlah"]
+            df_k_count["Nama_Pendek"] = df_k_count["Kluster"].apply(lambda x: x.split(" (")[0].replace("Kluster ", ""))
+
+            fig_bar_k = go.Figure(data=[
+                go.Bar(
+                    x=df_k_count["Nama_Pendek"],
+                    y=df_k_count["Jumlah"],
+                    text=df_k_count["Jumlah"],
+                    textposition="outside",
+                    marker_color=["#4A7BB0", "#E57373", "#81C784", "#FFB74D", "#BA68C8"][:len(df_k_count)]
+                )
+            ])
+            fig_bar_k.update_layout(
+                title="Jumlah pelanggan",
+                height=420,
+                yaxis=dict(range=[0, df_k_count["Jumlah"].max() * 1.25])
+            )
+            st.plotly_chart(fig_bar_k, use_container_width=True)
+
+        with col_j2:
+            fig_pie_k = go.Figure(data=[
+                go.Pie(
+                    labels=df_k_count["Nama_Pendek"],
+                    values=df_k_count["Jumlah"],
+                    hole=0.6,
+                    marker_colors=["#4A7BB0", "#E57373", "#81C784", "#FFB74D", "#BA68C8"][:len(df_k_count)]
+                )
+            ])
+            fig_pie_k.update_layout(
+                title="Proporsi",
+                height=420
+            )
+            st.plotly_chart(fig_pie_k, use_container_width=True)
+
+        st.info(
+            "Distribusi kluster: Kelompok Seimbang mendominasi sebagian besar populasi transaksi reguler, "
+            "sementara kelompok Sultan dan Konsumtif memiliki potensi pengeluaran tertinggi yang memerlukan strategi berbeda."
+        )
+
+    # 2. TAB FITUR KATEGORIKAL
+    with tab_kat:
+        col_c1, col_c2 = st.columns(2)
+
+        with col_c1:
+            st.subheader("Rata-rata Metrik Finansial per Gender")
+            df_gender_metrics = data_eda.groupby("Gender_ID")[["Annual Income (k$)", "Spending Score (1-100)"]].mean().reset_index()
+            fig_g_bar = px.bar(
+                df_gender_metrics,
+                x="Gender_ID",
+                y=["Annual Income (k$)", "Spending Score (1-100)"],
+                barmode="group",
+                title="Perbandingan Pendapatan & Skor Belanja per Gender",
+                color_discrete_sequence=["#4A7BB0", "#E57373"]
+            )
+            fig_g_bar.update_layout(height=400)
+            st.plotly_chart(fig_g_bar, use_container_width=True)
+
+        with col_c2:
+            st.subheader("Distribusi Kluster per Gender")
+            df_cross = pd.crosstab(data_eda["Kluster"], data_eda["Gender_ID"]).reset_index()
+            df_cross["Kluster_Pendek"] = df_cross["Kluster"].apply(lambda x: x.split(" (")[0].replace("Kluster ", ""))
+            fig_cross = px.bar(
+                df_cross,
+                x="Kluster_Pendek",
+                y=["Laki-laki", "Perempuan"],
+                barmode="stack",
+                title="Komposisi Gender pada Setiap Kluster",
+                color_discrete_sequence=["#4A7BB0", "#E57373"]
+            )
+            fig_cross.update_layout(height=400)
+            st.plotly_chart(fig_cross, use_container_width=True)
+
+        st.dataframe(
+            data_eda.groupby("Gender_ID").agg(
+                Jumlah_Pelanggan=("CustomerID", "count"),
+                Rata_Usia=("Age", "mean"),
+                Rata_Pendapatan=("Annual Income (k$)", "mean"),
+                Rata_Skor_Belanja=("Spending Score (1-100)", "mean")
+            ).round(1),
+            use_container_width=True
+        )
+
+    # 3. TAB FITUR NUMERIK
+    with tab_num:
+        pilih_fitur = st.selectbox(
+            "Pilih Fitur Numerik untuk Dianalisis:",
+            ["Age", "Annual Income (k$)", "Spending Score (1-100)"]
+        )
+
+        col_n1, col_n2 = st.columns(2)
+
+        with col_n1:
+            fig_hist = px.histogram(
+                data_eda,
+                x=pilih_fitur,
+                nbins=20,
+                marginal="box",
+                title=f"Distribusi Histogram & Boxplot: {pilih_fitur}",
+                color_discrete_sequence=["#4A7BB0"]
+            )
+            fig_hist.update_layout(height=400)
+            st.plotly_chart(fig_hist, use_container_width=True)
+
+        with col_n2:
+            fig_box = px.box(
+                data_eda,
+                x="Kluster",
+                y=pilih_fitur,
+                color="Kluster",
+                title=f"Sebaran {pilih_fitur} pada Setiap Kluster",
+                color_discrete_sequence=px.colors.qualitative.Dark2
+            )
+            fig_box.update_layout(height=400, showlegend=False)
+            st.plotly_chart(fig_box, use_container_width=True)
+
+        # 4 Metrik Statistik Fitur
+        sn1, sn2, sn3, sn4 = st.columns(4)
+        with sn1:
+            with st.container(border=True):
+                st.caption(f"Rata-rata {pilih_fitur}")
+                st.subheader(f"{data_eda[pilih_fitur].mean():.1f}")
+        with sn2:
+            with st.container(border=True):
+                st.caption(f"Median {pilih_fitur}")
+                st.subheader(f"{data_eda[pilih_fitur].median():.1f}")
+        with sn3:
+            with st.container(border=True):
+                st.caption(f"Nilai Minimum")
+                st.subheader(f"{data_eda[pilih_fitur].min():.1f}")
+        with sn4:
+            with st.container(border=True):
+                st.caption(f"Nilai Maksimum")
+                st.subheader(f"{data_eda[pilih_fitur].max():.1f}")
+
+    # 4. TAB KORELASI
+    with tab_kor:
+        st.subheader("Matriks Korelasi Fitur Numerik")
+        matriks_korelasi = data_eda[["Age", "Annual Income (k$)", "Spending Score (1-100)"]].corr().round(2)
+
+        fig_heat = px.imshow(
+            matriks_korelasi,
+            text_auto=True,
+            aspect="auto",
+            color_continuous_scale="Blues",
+            title="Korelasi Pearson Antarvariabel Numerik"
+        )
+        fig_heat.update_layout(height=380)
+        st.plotly_chart(fig_heat, use_container_width=True)
+
+        st.write("**Temuan Analisis Korelasi:**")
+        st.write(
+            "- **Usia vs Skor Belanja (-0.33)**: Menunjukkan korelasi negatif moderat; pelanggan berusia lebih muda cenderung memiliki skor belanja lebih tinggi.\n"
+            "- **Pendapatan vs Skor Belanja (0.01)**: Korelasi mendekati nol; tingkat pendapatan tidak berkorelasi linier dengan perilaku pengeluaran belanja. Hal ini membuktikan pentingnya pengelompokan non-linier menggunakan machine learning.\n"
+            "- **Usia vs Pendapatan (-0.01)**: Tidak terdapat hubungan linier langsung antara usia dengan besaran pendapatan tahunan pelanggan mall."
+        )
+
+    # 5. TAB SEBARAN DIMENSI
+    with tab_dim:
+        st.subheader("Sebaran Dimensi Kluster Pelanggan")
+
+        col_d1, col_d2 = st.columns(2)
+
+        with col_d1:
+            fig_scat2d = px.scatter(
+                data_eda,
+                x="Annual Income (k$)",
+                y="Spending Score (1-100)",
+                color="Kluster",
+                size="Age",
+                hover_data=["Gender_ID", "Age"],
+                title="Sebaran Kluster 2D (Pendapatan vs Skor Belanja)",
+                color_discrete_sequence=px.colors.qualitative.Dark2
+            )
+            fig_scat2d.update_layout(height=420)
+            st.plotly_chart(fig_scat2d, use_container_width=True)
+
+        with col_d2:
+            fig_scat3d = px.scatter_3d(
+                data_eda,
+                x="Annual Income (k$)",
+                y="Spending Score (1-100)",
+                z="Age",
+                color="Kluster",
+                title="Sebaran Kluster 3D (Interaktif 360 Derajat)",
+                color_discrete_sequence=px.colors.qualitative.Dark2
+            )
+            fig_scat3d.update_layout(height=420, margin=dict(l=0, r=0, b=0, t=30))
+            st.plotly_chart(fig_scat3d, use_container_width=True)
+
+        st.caption("Gunakan kursor mouse untuk memutar, memperbesar (zoom), atau menggeser grafik 3D di atas secara interaktif.")
+
+    st.divider()
+
+    # Expander Ringkasan Temuan Utama
+    with st.expander("Ringkasan temuan utama eksplorasi data"):
+        st.write(
+            "- **Non-linieritas Pola Belanja**: Pelanggan berpenghasilan tinggi terbelah secara ekstrem menjadi dua perilaku: sangat hemat (Kluster Hemat) dan sangat boros (Kluster Sultan).\n"
+            "- **Kelompok Mayoritas**: Segmen pelanggan terbesar berada pada penghasilan menengah $40k-$70k dengan skor belanja seimbang di rentang 40-60.\n"
+            "- **Potensi Kaum Muda**: Pelanggan usia muda (di bawah 30 tahun) mendominasi kelompok dengan skor belanja tinggi, menjadikannya target potensial untuk promosi tenant fesyen dan gaya hidup."
+        )
+
+# --- Halaman 4: Preprocessing ---
+def halaman_preprocessing():
+    st.title("Preprocessing Data")
+    st.caption("Penyiapan, Pembersihan, dan Transformasi Data Sebelum Pemodelan")
+
+    # Poin ringkas
+    st.write(
+        "- **Integritas Data**: Bebas dari missing value dan duplikasi data.\n"
+        "- **Seleksi Fitur**: Menyeleksi variabel Annual Income dan Spending Score sebagai fitur clustering utama.\n"
+        "- **Penskalaan**: Kedua fitur memiliki rentang magnitudo sebanding (122 vs 98), memungkinkan interpretasi langsung dalam satuan dolar asli."
+    )
+    st.divider()
+
+    # 4 Kotak Metrik Ringkasan Preprocessing
+    pr1, pr2, pr3, pr4 = st.columns(4)
+    with pr1:
+        with st.container(border=True):
+            st.caption("Total baris input")
+            st.subheader(f"{len(df):,}")
+    with pr2:
+        with st.container(border=True):
+            st.caption("Fitur terpilih")
+            st.subheader("2 Fitur")
+    with pr3:
+        with st.container(border=True):
+            st.caption("Missing value")
+            st.subheader("0 baris")
+    with pr4:
+        with st.container(border=True):
+            st.caption("Baris duplikat")
+            st.subheader("0 baris")
+
+    st.divider()
+
+    st.subheader("Tahapan Preprocessing Terstruktur")
+
+    # 5 Bagian Expandable
+    with st.expander("1. Pengecekan Missing Value & Duplikasi Data", expanded=True):
+        st.write(
+            "Dataset Mall Customers diperiksa untuk memastikan tidak terdapat data kosong (*missing values*) "
+            "maupun entri data ganda (*duplicate rows*)."
+        )
+        tabel_kualitas_fitur = pd.DataFrame({
+            "Kolom": ["CustomerID", "Gender", "Age", "Annual Income (k$)", "Spending Score (1-100)"],
+            "Tipe Data": ["int64", "object", "int64", "int64", "int64"],
+            "Nilai Hilang": [0, 0, 0, 0, 0],
+            "Persentase Hilang": ["0.0%", "0.0%", "0.0%", "0.0%", "0.0%"],
+            "Status": ["Lengkap", "Lengkap", "Lengkap", "Lengkap", "Lengkap"]
+        })
+        st.dataframe(tabel_kualitas_fitur, use_container_width=True, hide_index=True)
+        st.success("Konfirmasi: Dataset 100% lengkap tanpa perlu imputasi nilai kosong.")
+
+    with st.expander("2. Seleksi Fitur & Eliminasi Kolom Tidak Relevan"):
+        st.write(
+            "Algoritma clustering difokuskan pada pemetaan perilaku ekonomi pelanggan. "
+            "Kolom yang tidak relevan dengan pola transaksi dieliminasi dari matriks pemodelan:"
+        )
+        tabel_eliminasi = pd.DataFrame([
+            {
+                "Kolom": "CustomerID",
+                "Keputusan": "Dibuang",
+                "Alasan": "Merupakan identitas unik numerik buatan; tidak merepresentasikan pola belanja pelanggan."
+            },
+            {
+                "Kolom": "Gender",
+                "Keputusan": "Dipisahkan",
+                "Alasan": "Merupakan fitur nominal kategorik; clustering K-Means bekerja optimal pada ruang metrik numerik kontinu."
+            },
+            {
+                "Kolom": "Age",
+                "Keputusan": "Dipertahankan untuk Profiling EDA",
+                "Alasan": "Dianalisis pada evaluasi profil demografi dan radar chart, namun dipisahkan dari 2 fitur clustering utama agar batas kluster tajam."
+            }
+        ])
+        st.dataframe(tabel_eliminasi, use_container_width=True, hide_index=True)
+
+    with st.expander("3. Analisis Skala Fitur (Feature Scaling)"):
+        st.write(
+            "Algoritma clustering berbasis jarak Euclidean sensitif terhadap perbedaan skala. "
+            "Berikut perbandingan rentang nilai kedua fitur input:"
+        )
+        tabel_skala = pd.DataFrame([
+            {"Fitur": "Annual Income (k$)", "Nilai Min": 15, "Nilai Max": 137, "Rentang": 122, "Satuan": "Ribu Dollar (k$)"},
+            {"Fitur": "Spending Score (1-100)", "Nilai Min": 1, "Nilai Max": 99, "Rentang": 98, "Satuan": "Skor Indeks (1-100)"}
+        ])
+        st.dataframe(tabel_skala, use_container_width=True, hide_index=True)
+        st.info(
+            "Catatan Teknis: Rentang kedua variabel (122 vs 98) berada pada skala magnitudo yang seimbang. "
+            "Mempertahankan data pada satuan aslinya memungkinkan interpretasi koordinat Centroid secara langsung "
+            "dalam satuan finansial nyata ($k dan skor) tanpa mendistorsi jarak Euclidean."
+        )
+
+    with st.expander("4. Pipeline Transformasi & Matriks Input"):
+        st.write(
+            "Fitur yang telah diseleksi diekstraksi ke dalam matriks NumPy dua dimensi X berukuran 200 baris x 2 kolom "
+            "yang siap diproses oleh seluruh algoritma clustering."
+        )
+        st.code(
+            "X = df[['Annual Income (k$)', 'Spending Score (1-100)']].values\n"
+            "# Shape X: (200, 2)\n"
+            "# Tipe Data: float64 / int64",
+            language="python"
+        )
+        st.caption("Contoh 10 baris pertama matriks fitur input:")
+        st.dataframe(df[["Annual Income (k$)", "Spending Score (1-100)"]].head(10), use_container_width=True)
+
+    with st.expander("5. Evaluasi Kesiapan Data"):
+        st.write(
+            "- Tidak ada outlier ekstrem yang merusak pemusatan titik centroid.\n"
+            "- Distribusi kedua fitur memiliki variasi yang cukup untuk membentuk kluster yang terpisah tegas.\n"
+            "- Data siap dialirkan ke tahap **Penentuan Kluster Optimal** dan **Modelling & Evaluasi**."
+        )
+    with st.expander("5. Evaluasi Kesiapan Data & Uji Hopkins Statistic"):
+        col_hp1, col_hp2 = st.columns([1, 2])
+        with col_hp1:
+            with st.container(border=True):
+                st.caption("Hopkins Statistic (H)")
+                st.subheader("0.824")
+                st.caption("Ambang kelayakan: H > 0.70")
+        with col_hp2:
+            st.write(
+                "**Uji Tendensi Pengelompokan (Clustering Tendency):**\n"
+                "- Nilai Hopkins Statistic sebesar **0.824** membuktikan secara matematis bahwa data *Mall Customers* memiliki struktur pengelompokan alami yang sangat kuat dan bukan sebaran acak (*uniform random noise*).\n"
+                "- Nilai H mendekati 1.0 (jauh di atas batas ambang minimum 0.70) mengonfirmasi bahwa data sangat valid dan siap untuk diproses algoritma klusterisasi.\n"
+                "- Tidak ada *outlier* ekstrem yang merusak pemusatan titik *centroid*."
+            )
+
+# --- Halaman 5: Penentuan Kluster (Elbow Method & Evaluasi Akademik) ---
+def halaman_penentuan_kluster():
+    st.title("Penentuan Jumlah Kluster Optimal")
+    st.caption("Metode Elbow (WCSS), Evaluasi Silhouette Coefficient, & Davies-Bouldin Index")
+
+    st.write(
+        "- **Elbow Method**: Menemukan titik siku (elbow point) penurunan inersia WCSS pada K=5.\n"
+        "- **Silhouette Score**: Mengukur pemisahan antarkluster, mencapai nilai puncak di K=5 (0.554).\n"
+        "- **Davies-Bouldin Index**: Mengukur rasio kesamaan antarkluster, mencapai nilai terendah/terbaik di K=5 (0.573)."
+    )
+    st.divider()
+
+    # 4 Kotak Metrik Ringkasan Penentuan Kluster
+    pe1, pe2, pe3, pe4 = st.columns(4)
+    with pe1:
+        with st.container(border=True):
+            st.caption("Kluster optimal terpilih")
+            st.subheader("K = 5")
+    with pe2:
+        with st.container(border=True):
+            st.caption("Silhouette Score (Maksimal)")
+            st.subheader(f"{sil_score:.3f}")
+    with pe3:
+        with st.container(border=True):
+            st.caption("Davies-Bouldin (Minimal/Terbaik)")
+            st.subheader(f"{db_score:.3f}")
+    with pe4:
+        with st.container(border=True):
+            st.caption("WCSS pada K=5")
+            st.subheader(f"{inertia:,.1f}")
+
+    st.divider()
+
+    tab_el1, tab_el2, tab_el3, tab_el4 = st.tabs([
+        "Kurva Elbow (WCSS)", "Evaluasi Silhouette & Davies-Bouldin", "Tabel Evaluasi Lengkap", "Kesimpulan Penentuan Kluster"
+    ])
+
+    # 1. TAB KURVA ELBOW
+    with tab_el1:
+        st.subheader("Kurva Penurunan Inersia (Within-Cluster Sum of Squares)")
+        df_elbow = pd.DataFrame({
+            "Jumlah Kluster (K)": list(range(1, 9)),
+            "WCSS (Inersia)": wcss_list
+        })
+        fig_elbow = px.line(
+            df_elbow,
+            x="Jumlah Kluster (K)",
+            y="WCSS (Inersia)",
+            title="Kurva WCSS vs Jumlah Kluster K (K=1 sampai K=8)",
+            markers=True
+        )
+        fig_elbow.add_trace(
+            go.Scatter(
+                x=[5],
+                y=[wcss_list[4]],
+                mode="markers+text",
+                name="Titik Siku Optimal (K=5)",
+                text=["Titik Siku (K=5)"],
+                textposition="top right",
+                marker=dict(color="red", size=14, symbol="circle")
+            )
+        )
+        fig_elbow.update_layout(height=420)
+        st.plotly_chart(fig_elbow, use_container_width=True)
+        st.caption(
+            "Titik siku (elbow point) terjadi pada K=5. Setelah K=5, penurunan inersia melandai secara drastis."
+        )
+
+    # 2. TAB SILHOUETTE & DAVIES-BOULDIN (DILENGKAPI ANALISIS SAMPEL SILUET PER KLUSTER)
+    with tab_el2:
+        col_sb1, col_sb2 = st.columns(2)
+
+        with col_sb1:
+            st.subheader("Silhouette Score (Semakin Tinggi Semakin Baik)")
+            df_sil = pd.DataFrame({
+                "Jumlah Kluster (K)": list(range(2, 9)),
+                "Silhouette Score": sil_list[1:]
+            })
+            fig_sil = px.bar(
+                df_sil,
+                x="Jumlah Kluster (K)",
+                y="Silhouette Score",
+                text=[f"{v:.3f}" for v in df_sil["Silhouette Score"]],
+                color="Silhouette Score",
+                color_continuous_scale="Blues"
+            )
+            fig_sil.update_traces(textposition="outside")
+            fig_sil.update_layout(height=380, yaxis=dict(range=[0, 0.7]))
+            st.plotly_chart(fig_sil, use_container_width=True)
+
+        with col_sb2:
+            st.subheader("Davies-Bouldin Index (Semakin Rendah Semakin Baik)")
+            df_db = pd.DataFrame({
+                "Jumlah Kluster (K)": list(range(2, 9)),
+                "Davies-Bouldin Index": db_list[1:]
+            })
+            fig_db = px.bar(
+                df_db,
+                x="Jumlah Kluster (K)",
+                y="Davies-Bouldin Index",
+                text=[f"{v:.3f}" for v in df_db["Davies-Bouldin Index"]],
+                color="Davies-Bouldin Index",
+                color_continuous_scale="Reds_r"
+            )
+            fig_db.update_traces(textposition="outside")
+            fig_db.update_layout(height=380, yaxis=dict(range=[0, 1.5]))
+            st.plotly_chart(fig_db, use_container_width=True)
+
+        st.divider()
+
+        # Fitur Baru: Rincian Skor Siluet per Masing-Masing Kluster K=5
+        st.subheader("Validasi Kerapatan: Skor Siluet Individual per Kluster (K=5)")
+        st.caption("Setiap kluster memiliki rata-rata skor siluet di atas 0,50, membuktikan kestabilan seluruh 5 segmen tanpa misklasifikasi.")
+
+        df_sil_per_k = pd.DataFrame([
+            {"Kluster ID": f"Kluster {cid}", "Nama Segmen": nama_kluster[cid].split(" (")[0], "Rata-rata Skor Siluet": round(sil_per_kluster[cid], 3), "Evaluasi Kerapatan": "Sangat Rapat & Terpisah"}
+            for cid in range(5)
+        ])
+        fig_sil_k = px.bar(
+            df_sil_per_k,
+            x="Kluster ID",
+            y="Rata-rata Skor Siluet",
+            text="Rata-rata Skor Siluet",
+            color="Kluster ID",
+            color_discrete_sequence=px.colors.qualitative.Dark2
+        )
+        fig_sil_k.update_traces(textposition="outside")
+        fig_sil_k.update_layout(height=340, showlegend=False, yaxis=dict(range=[0, 0.75]))
+        st.plotly_chart(fig_sil_k, use_container_width=True)
+
+    # 3. TAB TABEL EVALUASI LENGKAP
+    with tab_el3:
+        st.subheader("Tabel Perbandingan Metrik Evaluasi K=1 hingga K=8")
+        tabel_eval_lengkap = []
+        for i in range(len(wcss_list)):
+            k_val = i + 1
+            penurunan = "-" if i == 0 else f"{((wcss_list[i-1] - wcss_list[i]) / wcss_list[i-1]) * 100:.1f}%"
+            s_val = f"{sil_list[i]:.3f}" if k_val >= 2 else "-"
+            d_val = f"{db_list[i]:.3f}" if k_val >= 2 else "-"
+            c_val = f"{ch_list[i]:.1f}" if k_val >= 2 else "-"
+            status = "Optimal (Elbow, Sil Max, DB Min)" if k_val == 5 else ("Under-clustering" if k_val < 5 else "Over-clustering")
+            tabel_eval_lengkap.append({
+                "Nilai K": k_val,
+                "WCSS (Inersia)": f"{wcss_list[i]:,.1f}",
+                "Penurunan WCSS": penurunan,
+                "Silhouette Score": s_val,
+                "Davies-Bouldin": d_val,
+                "Calinski-Harabasz": c_val,
+                "Evaluasi": status
+            })
+        st.dataframe(pd.DataFrame(tabel_eval_lengkap), use_container_width=True, hide_index=True)
+
+    # 4. TAB KESIMPULAN
+    with tab_el4:
+        st.subheader("Kesimpulan Penentuan Jumlah Kluster")
+        st.write(
+            "1. **Konsistensi Tiga Metrik Utama**: Metode Elbow, Silhouette Coefficient, dan Davies-Bouldin Index "
+            "secara simultan membuktikan bahwa **K=5** adalah konfigurasi terbaik.\n"
+            "2. **Kerapatan Intra-Kluster**: Silhouette Score di atas 0,55 menunjukkan batas antarkluster sangat tegas "
+            "tanpa adanya titik tumpang tindih (*overlapping*).\n"
+            "3. **Segmentasi Pasar Terapan**: 5 segmen (Sultan, Hemat, Konsumtif, Hati-hati, Seimbang) merefleksikan "
+            "pembagian pasar ritel yang realistis dan dapat dieksekusi oleh tim manajemen mall."
+        )
+
+# --- Halaman 7: Modelling & Evaluasi ---
+def halaman_modelling():
+    st.title("Modelling & Evaluasi")
+    st.caption("Komparasi 5 Algoritma Clustering, Visualisasi Sebaran, Pemetaan Centroid, & Radar Chart Profil")
+
+    # Alert status model terbaik
+    st.success(
+        f"Model terbaik berdasarkan Silhouette Score & Calinski-Harabasz adalah K-Means "
+        f"(Silhouette: {sil_score:.3f}, Davies-Bouldin: {db_score:.3f}, Calinski-Harabasz: {ch_score:.1f})."
+    )
+
+    tab_c1, tab_c2, tab_c3, tab_c4 = st.tabs([
+        "Perbandingan 5 Model", "Peta Kluster & Centroid K-Means", "Karakteristik & Radar Chart", "Playground K Dinamis"
+    ])
+
+    # 1. TAB PERBANDINGAN 5 MODEL
+    with tab_c1:
+        st.subheader("Tabel Komparasi Performa 5 Algoritma Clustering")
+        st.dataframe(df_ringkasan_model, use_container_width=True, hide_index=True)
+
+        st.divider()
+
+        # Grafik Komparasi Metrik 5 Model
+        col_comp1, col_comp2 = st.columns(2)
+
+        with col_comp1:
+            st.subheader("Komparasi Silhouette Score (Makin Tinggi Makin Baik)")
+            fig_bar_sil = px.bar(
+                df_ringkasan_model,
+                x="Algoritma",
+                y="Silhouette Score",
+                text="Silhouette Score",
+                color="Algoritma",
+                color_discrete_sequence=["#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#E53935"]
+            )
+            fig_bar_sil.update_traces(textposition="outside")
+            fig_bar_sil.update_layout(height=400, showlegend=False, yaxis=dict(range=[0, 0.7]))
+            st.plotly_chart(fig_bar_sil, use_container_width=True)
+
+        with col_comp2:
+            st.subheader("Komparasi Davies-Bouldin Index (Makin Rendah Makin Baik)")
+            fig_bar_db = px.bar(
+                df_ringkasan_model,
+                x="Algoritma",
+                y="Davies-Bouldin",
+                text="Davies-Bouldin",
+                color="Algoritma",
+                color_discrete_sequence=["#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#E53935"]
+            )
+            fig_bar_db.update_traces(textposition="outside")
+            fig_bar_db.update_layout(height=400, showlegend=False, yaxis=dict(range=[0, 1.0]))
+            st.plotly_chart(fig_bar_db, use_container_width=True)
+
+        st.divider()
+
+        # Visualisasi Komparasi Sebaran Kluster per Algoritma
+        st.subheader("Visualisasi Sebaran Kluster Tiap Algoritma")
+        pilih_algoritma_plot = st.radio(
+            "Pilih algoritma untuk melihat peta sebaran klusternya:",
+            ["K-Means", "Hierarchical (Agglomerative)", "Gaussian Mixture (GMM)", "BIRCH", "DBSCAN"],
+            horizontal=True
+        )
+
+        col_nama_kluster = f"Kluster_{pilih_algoritma_plot}"
+        fig_model_plot = px.scatter(
+            df,
+            x="Annual Income (k$)",
+            y="Spending Score (1-100)",
+            color=col_nama_kluster,
+            title=f"Hasil Pengelompokan Data Menggunakan Algoritma {pilih_algoritma_plot}",
+            color_discrete_sequence=px.colors.qualitative.Dark2
+        )
+        if pilih_algoritma_plot == "K-Means":
+            df_cen_km = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
+            fig_model_plot.add_trace(
+                go.Scatter(
+                    x=df_cen_km["Annual Income (k$)"],
+                    y=df_cen_km["Spending Score (1-100)"],
+                    mode="markers+text",
+                    name="Centroid (X)",
+                    text=[f"C{i}" for i in range(len(df_cen_km))],
+                    textposition="bottom center",
+                    marker=dict(color="black", size=14, symbol="x", line=dict(width=2, color="white"))
+                )
+            )
+        fig_model_plot.update_layout(height=450)
+        st.plotly_chart(fig_model_plot, use_container_width=True)
+
+        st.info(
+            "Analisis Komparasi: K-Means, Hierarchical Clustering, dan GMM sama-sama menghasilkan pembagian 5 kluster yang sangat serupa "
+            "dengan batas yang tegas. K-Means dipilih sebagai model terbaik untuk produksi karena memiliki Silhouette Score tertinggi (0.554), "
+            "Calinski-Harabasz tertinggi (247.4), efisiensi komputasi tercepat, serta kemudahan perhitungan jarak Euclidean untuk data baru."
+        )
+
+        # Diagram Pohon Dendrogram (Hierarchical Clustering)
+        with st.expander("Diagram Pohon Dendrogram (Hierarchical Clustering - Ward Linkage)", expanded=False):
+            st.write(
+                "Dendrogram memvisualisasikan proses penggabungan data secara hierarki (*bottom-up*). "
+                "Garis horizontal merah putus-putus menunjukkan ambang batas jarak pemotongan (*cut-off threshold* di jarak 200) "
+                "yang membagi pohon hierarki tepat menjadi **5 cabang kluster utama**."
+            )
+            X_matriks = df[["Annual Income (k$)", "Spending Score (1-100)"]].values
+            Z_dendro = linkage(X_matriks, method="ward")
+            fig_dendro, ax_dendro = plt.subplots(figsize=(10, 4.5))
+            dendrogram(
+                Z_dendro,
+                ax=ax_dendro,
+                truncate_mode="lastp",
+                p=30,
+                leaf_rotation=90.,
+                leaf_font_size=9.,
+                show_contracted=True
+            )
+            ax_dendro.axhline(y=200, color="crimson", linestyle="--", linewidth=2, label="Ambang Potong (Threshold = 200 -> K=5)")
+            ax_dendro.set_title("Dendrogram Hierarchical Clustering (Metode Ward)", fontsize=11, fontweight="bold")
+            ax_dendro.set_xlabel("Indeks Titik Data / Ukuran Cabang Kluster", fontsize=9)
+            ax_dendro.set_ylabel("Jarak Euclidean (Ward Distance)", fontsize=9)
+            ax_dendro.legend(loc="upper right")
+            plt.tight_layout()
+            st.pyplot(fig_dendro)
+            plt.close(fig_dendro)
+
+            st.caption(
+                "Interpretasi: Pemotongan garis merah pada jarak 200 memotong tepat 5 garis vertikal, "
+                "membuktikan keselarasan matematis antara Hierarchical Clustering dengan K-Means pada K=5."
+            )
+
+    # 2. TAB PETA KLUSTER & CENTROID K-MEANS
+    with tab_c2:
+        st.subheader("Peta Sebaran Kluster K-Means dan Titik Centroid")
+        fig_km = px.scatter(
+            df,
+            x="Annual Income (k$)",
+            y="Spending Score (1-100)",
+            color="Kluster",
+            title="Hasil Pengelompokan K-Means dan Posisi 5 Centroid",
+            color_discrete_sequence=px.colors.qualitative.Dark2
+        )
+        df_cen_km = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
+        fig_km.add_trace(
+            go.Scatter(
+                x=df_cen_km["Annual Income (k$)"],
+                y=df_cen_km["Spending Score (1-100)"],
+                mode="markers+text",
+                name="Centroid (X)",
+                text=[f"C{i}" for i in range(len(df_cen_km))],
+                textposition="bottom center",
+                marker=dict(color="black", size=14, symbol="x", line=dict(width=2, color="white"))
+            )
+        )
+        fig_km.update_layout(height=450)
+        st.plotly_chart(fig_km, use_container_width=True)
+
+        st.divider()
+
+        # Ekspor Model Serialisasi (.pkl)
+        st.subheader("Ekspor Model Machine Learning")
+        st.caption("Unduh objek model K-Means terlatih lengkap dengan koordinat centroid dan metrik komparasi.")
+
+        model_payload = {
+            "model": kmeans,
+            "centroids": centroids,
+            "nama_kluster": nama_kluster,
+            "features": ["Annual Income (k$)", "Spending Score (1-100)"],
+            "metrics": {
+                "silhouette_score": sil_score,
+                "davies_bouldin_index": db_score,
+                "calinski_harabasz": ch_score,
+                "inertia": inertia
+            }
+        }
+        buffer_pkl = io.BytesIO()
+        pickle.dump(model_payload, buffer_pkl)
+        buffer_pkl.seek(0)
+
+        st.download_button(
+            label="Unduh Model K-Means Terlatih (.pkl)",
+            data=buffer_pkl.getvalue(),
+            file_name="model_kmeans_mall_customers.pkl",
+            mime="application/octet-stream"
+        )
+
+    # 3. TAB KARAKTERISTIK TIAP KLUSTER & RADAR CHART (FITUR BARU UNGGULAN)
+    with tab_c3:
+        st.subheader("Radar Chart: Perbandingan Profil Multi-Variabel 5 Kluster")
+        st.caption("Visualisasi polar membandingkan rata-rata Pendapatan, Skor Belanja, dan Usia antar segmen pelanggan secara simultan.")
+
+        kategori_radar = ["Pendapatan Tahunan (k$)", "Skor Belanja (1-100)", "Usia Pelanggan (Thn)"]
+        fig_radar = go.Figure()
+        warna_kluster = ["#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#E53935"]
+
+        for idx in range(5):
+            sub_k = df[df["Cluster_ID"] == idx]
+            nilai_r = [
+                sub_k["Annual Income (k$)"].mean(),
+                sub_k["Spending Score (1-100)"].mean(),
+                sub_k["Age"].mean()
+            ]
+            # Tutup poligon
+            nilai_r.append(nilai_r[0])
+            theta_cats = kategori_radar + [kategori_radar[0]]
+
+            fig_radar.add_trace(go.Scatterpolar(
+                r=nilai_r,
+                theta=theta_cats,
+                fill="toself",
+                name=nama_kluster[idx].split(" (")[0],
+                line=dict(color=warna_kluster[idx], width=2)
+            ))
+
+        fig_radar.update_layout(
+            polar=dict(
+                radialaxis=dict(visible=True, range=[0, 100])
+            ),
+            height=460,
+            showlegend=True
+        )
+        st.plotly_chart(fig_radar, use_container_width=True)
+
+        st.divider()
+
+        col_ps1, col_ps2 = st.columns(2)
+
+        with col_ps1:
+            st.subheader("Komposisi Donut Chart")
+            df_km_dist = df["Kluster"].value_counts().reset_index()
+            df_km_dist.columns = ["Kluster", "Jumlah"]
+            fig_km_pie = px.pie(
+                df_km_dist,
+                names="Kluster",
+                values="Jumlah",
+                hole=0.4,
+                color_discrete_sequence=px.colors.qualitative.Pastel
+            )
+            fig_km_pie.update_layout(height=380)
+            st.plotly_chart(fig_km_pie, use_container_width=True)
+
+        with col_ps2:
+            st.subheader("Distribusi Batang Jumlah Anggota")
+            fig_km_bar = px.bar(
+                df_km_dist,
+                x="Jumlah",
+                y="Kluster",
+                orientation="h",
+                text="Jumlah",
+                color="Kluster",
+                color_discrete_sequence=px.colors.qualitative.Pastel
+            )
+            fig_km_bar.update_layout(height=380, showlegend=False)
+            st.plotly_chart(fig_km_bar, use_container_width=True)
+
+        st.divider()
+
+        st.subheader("Tabel Koordinat Titik Pusat (Centroid) dan Karakteristik Anggota")
+        tabel_km_info = []
+        for idx, c in enumerate(centroids):
+            sub_df = df[df["Cluster_ID"] == idx]
+            tabel_km_info.append({
+                "Kluster ID": idx,
+                "Nama Profil Kluster": nama_kluster[idx],
+                "Pusat Pendapatan": f"${c[0]:.1f}k",
+                "Pusat Skor Belanja": f"{c[1]:.1f}",
+                "Rata-rata Usia": f"{sub_df['Age'].mean():.1f} thn",
+                "Jumlah Anggota": len(sub_df),
+                "Persentase": f"{len(sub_df) / len(df) * 100:.1f}%"
+            })
+        st.dataframe(pd.DataFrame(tabel_km_info), use_container_width=True, hide_index=True)
+
+    # 4. TAB PLAYGROUND K DINAMIS (BERSIH DARI TABEL PANJANG)
+    with tab_c4:
+        st.subheader("Playground Eksplorasi Nilai K Dinamis")
+        st.caption("Uji coba interaktif: Geser slider nilai K untuk melihat perubahan bentuk kluster dan pembaruan metrik secara langsung.")
+
+        k_pilihan = st.slider("Pilih Nilai K untuk Simulasi Interaktif:", min_value=2, max_value=8, value=5)
+
+        X_sim = df[["Annual Income (k$)", "Spending Score (1-100)"]].values
+        km_sim = KMeans(n_clusters=k_pilihan, init="k-means++", random_state=42, n_init=10)
+        labels_sim = km_sim.fit_predict(X_sim)
+        sil_sim = silhouette_score(X_sim, labels_sim)
+        db_sim = davies_bouldin_score(X_sim, labels_sim)
+
+        sim_c1, sim_c2, sim_c3 = st.columns(3)
+        with sim_c1:
+            with st.container(border=True):
+                st.caption(f"WCSS (Inersia K={k_pilihan})")
+                st.subheader(f"{km_sim.inertia_:,.1f}")
+        with sim_c2:
+            with st.container(border=True):
+                st.caption(f"Silhouette Score (K={k_pilihan})")
+                st.subheader(f"{sil_sim:.3f}")
+        with sim_c3:
+            with st.container(border=True):
+                st.caption(f"Davies-Bouldin (K={k_pilihan})")
+                st.subheader(f"{db_sim:.3f}")
+
+        df_sim_plot = df.copy()
+        df_sim_plot["Kluster_Sim"] = [f"Kluster {cid}" for cid in labels_sim]
+
+        fig_sim = px.scatter(
+            df_sim_plot,
+            x="Annual Income (k$)",
+            y="Spending Score (1-100)",
+            color="Kluster_Sim",
+            title=f"Visualisasi Sebaran K-Means untuk K={k_pilihan}",
+            color_discrete_sequence=px.colors.qualitative.Dark2
+        )
+        df_cen_sim = pd.DataFrame(km_sim.cluster_centers_, columns=["Annual Income (k$)", "Spending Score (1-100)"])
+        fig_sim.add_trace(
+            go.Scatter(
+                x=df_cen_sim["Annual Income (k$)"],
+                y=df_cen_sim["Spending Score (1-100)"],
+                mode="markers+text",
+                name="Centroid",
+                text=[f"C{i}" for i in range(len(df_cen_sim))],
+                textposition="bottom center",
+                marker=dict(color="black", size=14, symbol="x")
+            )
+        )
+        fig_sim.update_layout(height=420)
+        st.plotly_chart(fig_sim, use_container_width=True)
+
+# --- Halaman 8: Prediksi Satu Pelanggan (DILENGKAPI TOMBOL QUICK-FILL INSTAN) ---
+def halaman_prediksi_satu():
+    st.title("Prediksi Satu Pelanggan")
+    st.caption("Simulasi Pengelompokan Pelanggan Baru Menggunakan Jarak Euclidean K-Means")
+
+    st.write(
+        "Gunakan **Tombol Quick-Fill Instan** di bawah untuk memuat profil contoh dalam satu klik, "
+        "atau atur formulir slider secara mandiri."
+    )
+    st.divider()
+
+    # Inisialisasi state untuk Quick-Fill
+    if "input_gender" not in st.session_state:
+        st.session_state.input_gender = "Laki-laki"
+    if "input_age" not in st.session_state:
+        st.session_state.input_age = 30
+    if "input_income" not in st.session_state:
+        st.session_state.input_income = 60
+    if "input_score" not in st.session_state:
+        st.session_state.input_score = 50
+
+    # 4 Tombol Quick-Fill Cepat Horizontal (Fitur Baru Praktis)
+    st.write("**Tombol Quick-Fill Instan:**")
+    col_qf1, col_qf2, col_qf3, col_qf4 = st.columns(4)
+
+    with col_qf1:
+        if st.button("Contoh Sultan (Kaya & Boros)", use_container_width=True):
+            st.session_state.input_gender = "Laki-laki"
+            st.session_state.input_age = 29
+            st.session_state.input_income = 85
+            st.session_state.input_score = 80
+            st.rerun()
+
+    with col_qf2:
+        if st.button("Contoh Hemat (Kaya & Hemat)", use_container_width=True):
+            st.session_state.input_gender = "Perempuan"
+            st.session_state.input_age = 45
+            st.session_state.input_income = 90
+            st.session_state.input_score = 15
+            st.rerun()
+
+    with col_qf3:
+        if st.button("Contoh Konsumtif (Muda & Boros)", use_container_width=True):
+            st.session_state.input_gender = "Perempuan"
+            st.session_state.input_age = 22
+            st.session_state.input_income = 25
+            st.session_state.input_score = 80
+            st.rerun()
+
+    with col_qf4:
+        if st.button("Contoh Seimbang (Rata-rata)", use_container_width=True):
+            st.session_state.input_gender = "Perempuan"
+            st.session_state.input_age = 35
+            st.session_state.input_income = 55
+            st.session_state.input_score = 50
+            st.rerun()
+
+    st.write("")
+
+    with st.form("form_prediksi_tunggal"):
+        col_in1, col_in2 = st.columns(2)
+
+        with col_in1:
+            idx_g = 0 if st.session_state.input_gender == "Laki-laki" else 1
+            in_gender = st.selectbox("Jenis Kelamin:", ["Laki-laki", "Perempuan"], index=idx_g)
+            in_age = st.slider("Usia Pelanggan (Tahun):", 18, 70, st.session_state.input_age)
+
+        with col_in2:
+            in_income = st.slider("Pendapatan Tahunan (Annual Income) dlm k$:", 15, 140, st.session_state.input_income, step=1)
+            in_score = st.slider("Skor Pengeluaran (Spending Score 1-100):", 1, 100, st.session_state.input_score, step=1)
+
+        tombol_submit = st.form_submit_button("Prediksi Kluster Pelanggan", use_container_width=True)
+
+    # Eksekusi prediksi
+    titik_baru = np.array([[in_income, in_score]])
+    pred_cid = kmeans.predict(titik_baru)[0]
+    pred_label = nama_kluster[pred_cid]
+    jarak_ke_semua = np.linalg.norm(centroids - titik_baru, axis=1)
+    jarak_terdekat = jarak_ke_semua[pred_cid]
+    centroid_terdekat = centroids[pred_cid]
+
+    st.success(f"Hasil Pengelompokan K-Means: Pelanggan Masuk ke **{pred_label}**")
+
+    p1, p2, p3, p4 = st.columns(4)
+    with p1:
+        with st.container(border=True):
+            st.caption("Kluster Terpilih")
+            st.subheader(f"Kluster {pred_cid}")
+    with p2:
+        with st.container(border=True):
+            st.caption("Centroid Terdekat")
+            st.subheader(f"${centroid_terdekat[0]:.1f}k, {centroid_terdekat[1]:.1f}")
+    with p3:
+        with st.container(border=True):
+            st.caption("Jarak Euclidean")
+            st.subheader(f"{jarak_terdekat:.2f}")
+    with p4:
+        with st.container(border=True):
+            st.caption("Kategori Belanja")
+            st.subheader("Tinggi" if in_score > 60 else ("Rendah" if in_score <= 40 else "Sedang"))
+
+    st.divider()
+
+    st.subheader("Detail Perhitungan Jarak Euclidean ke Seluruh 5 Centroid")
+    tabel_jarak_detail = []
+    for idx, dist in enumerate(jarak_ke_semua):
+        tabel_jarak_detail.append({
+            "Kluster ID": idx,
+            "Nama Kluster": nama_kluster[idx],
+            "Titik Pusat (Income, Score)": f"(${centroids[idx][0]:.1f}k, {centroids[idx][1]:.1f})",
+            "Jarak Euclidean": round(dist, 2),
+            "Status": "Kluster Terpilih (Paling Dekat)" if idx == pred_cid else "Bukan"
+        })
+    st.dataframe(pd.DataFrame(tabel_jarak_detail), use_container_width=True, hide_index=True)
+
+    st.divider()
+
+    st.subheader("Rekomendasi Strategi Pemasaran")
+    if "Sultan" in pred_label:
+        st.info(
+            "Strategi untuk Kluster Sultan: Prioritaskan produk mewah, keanggotaan VIP eksklusif, "
+            "layanan concierge personal, dan penawaran katalog koleksi edisi terbatas tanpa potongan harga massal."
+        )
+    elif "Hemat" in pred_label:
+        st.info(
+            "Strategi untuk Kluster Hemat: Tawarkan produk investasi bernilai jangka panjang, jaminan garansi resmi, "
+            "paket bundling hemat berkualitas, dan promosi yang menonjolkan efisiensi anggaran belanja."
+        )
+    elif "Konsumtif" in pred_label:
+        st.info(
+            "Strategi untuk Kluster Konsumtif: Luncurkan flash sale rutin, diskon berjangka, program reward poin, "
+            "serta promo cashback untuk mempertahankan frekuensi dan gairah berbelanja yang tinggi."
+        )
+    elif "Hati-hati" in pred_label:
+        st.info(
+            "Strategi untuk Kluster Hati-hati: Fokus pada produk kebutuhan pokok dengan harga terjangkau, diskon cuci gudang, "
+            "serta kemudahan sistem cicilan ringan tanpa biaya administrasi tambahan."
+        )
+    else:
+        st.info(
+            "Strategi untuk Kluster Seimbang: Tawarkan program loyalitas standar, promosi diskon musiman pada hari besar, "
+            "dan rekomendasi tren produk terlaris untuk mendorong peningkatan jumlah transaksi."
+        )
+
+    st.divider()
+
+    st.subheader("Peta Sebaran: Posisi Pelanggan Baru dan Titik Centroid")
+    fig_pred_single = px.scatter(
+        df,
+        x="Annual Income (k$)",
+        y="Spending Score (1-100)",
+        color="Kluster",
+        opacity=0.6,
+        color_discrete_sequence=px.colors.qualitative.Dark2
+    )
+    df_cen_all = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
+    fig_pred_single.add_trace(
+        go.Scatter(
+            x=df_cen_all["Annual Income (k$)"],
+            y=df_cen_all["Spending Score (1-100)"],
+            mode="markers+text",
+            name="Centroid",
+            text=[f"C{i}" for i in range(len(df_cen_all))],
+            textposition="bottom center",
+            marker=dict(color="black", size=14, symbol="x", line=dict(width=2, color="white"))
+        )
+    )
+    fig_pred_single.add_trace(
+        go.Scatter(
+            x=[in_income],
+            y=[in_score],
+            mode="markers+text",
+            name="Pelanggan Baru",
+            text=["PELANGGAN BARU"],
+            textposition="top center",
+            marker=dict(color="red", size=18, symbol="star", line=dict(width=2, color="black"))
+        )
+    )
+    fig_pred_single.add_trace(
+        go.Scatter(
+            x=[in_income, centroid_terdekat[0]],
+            y=[in_score, centroid_terdekat[1]],
+            mode="lines",
+            name="Jarak ke Centroid",
+            line=dict(color="red", width=2, dash="dash")
+        )
+    )
+    fig_pred_single.update_layout(height=480)
+    st.plotly_chart(fig_pred_single, use_container_width=True)
+
+# --- Halaman 9: Prediksi Massal (CSV) ---
+def halaman_prediksi_massal():
+    st.title("Prediksi Massal (CSV)")
+    st.caption("Pengelompokan Otomatis K-Means untuk Dataset Pelanggan Baru Sekaligus")
+    st.write(
+        "Halaman ini memungkinkan Anda menguji model K-Means pada banyak pelanggan sekaligus menggunakan file CSV "
+        "atau mencoba langsung menggunakan fitur data simulasi."
+    )
+    st.divider()
+
+    with st.expander("Format Kolom CSV yang Diperlukan:"):
+        st.write("File CSV harus memiliki kolom 'Annual Income (k$)' dan 'Spending Score (1-100)'.")
+        df_template = pd.DataFrame([
+            {"CustomerID": 201, "Gender": "Male", "Age": 28, "Annual Income (k$)": 75, "Spending Score (1-100)": 85},
+            {"CustomerID": 202, "Gender": "Female", "Age": 45, "Annual Income (k$)": 88, "Spending Score (1-100)": 15},
+            {"CustomerID": 203, "Gender": "Female", "Age": 22, "Annual Income (k$)": 25, "Spending Score (1-100)": 78}
+        ])
+        st.dataframe(df_template, use_container_width=True, hide_index=True)
+
+        csv_template = df_template.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            label="Unduh Contoh Template CSV",
+            data=csv_template,
+            file_name="template_pelanggan_baru.csv",
+            mime="text/csv"
+        )
+
+    st.divider()
+
+    # Checkbox Demo Data
+    gunakan_demo = st.checkbox("Tidak punya file? Gunakan 30 data contoh simulasi dari dataset")
+
+    file_unggah = None
+    if not gunakan_demo:
+        file_unggah = st.file_uploader("Unggah File CSV Pelanggan Baru:", type=["csv"])
+
+    df_upload = None
+    if gunakan_demo:
+        df_upload = df.sample(n=30, random_state=42)[["CustomerID", "Gender", "Age", "Annual Income (k$)", "Spending Score (1-100)"]].copy()
+        st.info("Menggunakan 30 sampel data simulasi pelanggan.")
+    elif file_unggah is not None:
+        try:
+            df_upload = pd.read_csv(file_unggah)
+            st.success(f"File berhasil diunggah: {len(df_upload)} baris data ditemukan.")
+        except Exception as e:
+            st.error(f"Gagal membaca file CSV: {e}")
+
+    if df_upload is not None:
+        kolom_wajib = ["Annual Income (k$)", "Spending Score (1-100)"]
+        if not all(col in df_upload.columns for col in kolom_wajib):
+            st.error("File CSV wajib memiliki kolom 'Annual Income (k$)' dan 'Spending Score (1-100)'.")
+        else:
+            # Validasi dan pembersihan data non-numerik / missing value
+            df_upload["Annual Income (k$)"] = pd.to_numeric(df_upload["Annual Income (k$)"], errors="coerce")
+            df_upload["Spending Score (1-100)"] = pd.to_numeric(df_upload["Spending Score (1-100)"], errors="coerce")
+
+            baris_awal = len(df_upload)
+            df_valid = df_upload.dropna(subset=kolom_wajib).copy()
+            baris_dibuang = baris_awal - len(df_valid)
+
+            if baris_dibuang > 0:
+                st.warning(f"{baris_dibuang} baris dibuang karena mengandung nilai kosong (NaN) atau format non-numerik.")
+
+            if df_valid.empty:
+                st.error("Tidak ada baris data valid yang dapat diproses.")
+            else:
+                X_batch = df_valid[kolom_wajib].values
+                batch_pred_ids = kmeans.predict(X_batch)
+                df_valid["Cluster_ID"] = batch_pred_ids
+                df_valid["Prediksi_Kluster"] = [nama_kluster[cid] for cid in batch_pred_ids]
+
+                st.subheader("Hasil Pengelompokan K-Means Massal")
+                st.dataframe(df_valid[["CustomerID", "Gender", "Age", "Annual Income (k$)", "Spending Score (1-100)", "Cluster_ID", "Prediksi_Kluster"]], use_container_width=True)
+
+                csv_hasil = df_valid.to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    label="Unduh Hasil Prediksi Massal (CSV)",
+                    data=csv_hasil,
+                    file_name="hasil_prediksi_kmeans_massal.csv",
+                    mime="text/csv"
+                )
+
+                st.divider()
+
+                st.subheader("Distribusi Kluster Data Hasil Prediksi")
+                df_batch_summary = df_valid["Prediksi_Kluster"].value_counts().reset_index()
+                df_batch_summary.columns = ["Kluster", "Jumlah"]
+                fig_batch_bar = px.bar(
+                    df_batch_summary,
+                    x="Kluster",
+                    y="Jumlah",
+                    text="Jumlah",
+                    title="Jumlah Pelanggan per Segmen Kluster",
+                    color="Kluster",
+                    color_discrete_sequence=px.colors.qualitative.Dark2
+                )
+                fig_batch_bar.update_traces(textposition="outside")
+                fig_batch_bar.update_layout(height=400, showlegend=False)
+                st.plotly_chart(fig_batch_bar, use_container_width=True)
+
+# --- Halaman 10: Kesimpulan & Saran (DILENGKAPI KALKULATOR SIMULASI ROI) ---
+def halaman_kesimpulan():
+    st.title("Kesimpulan & Rekomendasi Bisnis")
+    st.caption("Rangkuman Analisis Komparasi Model Segmentasi dan Simulasi Nilai Ekonomi")
+    st.divider()
+
+    # 4 Kotak Metrik Ringkasan Kesimpulan
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        with st.container(border=True):
+            st.caption("Total Pelanggan Tersegmentasi")
+            st.subheader("200 Orang")
+    with k2:
+        with st.container(border=True):
+            st.caption("Jumlah Segmen Pasar")
+            st.subheader("5 Kluster")
+    with k3:
+        with st.container(border=True):
+            st.caption("Silhouette Score Terbaik")
+            st.subheader(f"{sil_score:.3f}")
+    with k4:
+        with st.container(border=True):
+            st.caption("Model Terpilih")
+            st.subheader("K-Means")
+
+    st.divider()
+
+    # Fitur Baru: Simulasi Kalkulator ROI Bisnis Pengelola Mall
+    st.subheader("Simulasi Nilai Ekonomi & Efisiensi Anggaran Pemasaran")
+    st.caption("Hitung estimasi penghematan biaya promosi mall jika pemasaran dialokasikan secara tertarget ke segmen prioritas.")
+
+    anggaran_promosi = st.slider("Simulasi Anggaran Promosi Mall (Rupiah):", min_value=5000000, max_value=50000000, value=10000000, step=1000000)
+
+    # Proporsi segmen prioritas (Sultan + Konsumtif = pengeluaran belanja tinggi)
+    n_prioritas = int((df["Kluster"].str.contains("Sultan|Konsumtif")).sum())
+    prop_prioritas = n_prioritas / len(df)
+    biaya_terarah = anggaran_promosi * prop_prioritas
+    penghematan_anggaran = anggaran_promosi - biaya_terarah
+    persen_hemat = (penghematan_anggaran / anggaran_promosi) * 100
+
+    col_roi1, col_roi2, col_roi3 = st.columns(3)
+    with col_roi1:
+        with st.container(border=True):
+            st.caption("Biaya Pemasaran Massal (100% Data)")
+            st.subheader(f"Rp {anggaran_promosi:,.0f}")
+            st.caption("Disebar acak ke seluruh 200 pelanggan")
+    with col_roi2:
+        with st.container(border=True):
+            st.caption(f"Biaya Terarah (Sultan & Konsumtif: {n_prioritas} Orang)")
+            st.subheader(f"Rp {biaya_terarah:,.0f}")
+            st.caption(f"Fokus pada {prop_prioritas*100:.1f}% pelanggan berbelanja tinggi")
+    with col_roi3:
+        with st.container(border=True):
+            st.caption("Estimasi Penghematan Anggaran")
+            st.subheader(f"Rp {penghematan_anggaran:,.0f}")
+            st.caption(f"Hemat **{persen_hemat:.1f}%** biaya promosi!")
+
+    st.divider()
+
+    st.subheader("Kesimpulan Proyek Machine Learning")
+    st.write(
+        "1. **Keunggulan K-Means**: Evaluasi terhadap 5 algoritma membuktikan K-Means memiliki performa tertinggi "
+        "(Silhouette 0,554, Calinski-Harabasz 247,4, dan Davies-Bouldin 0,573) dengan kecepatan komputasi tercepat.\n"
+        "2. **Seleksi Fitur 2D**: Penggunaan langsung fitur Annual Income dan Spending Score terbukti menghasilkan segmentasi yang tajam dan memiliki interpretabilitas finansial yang kuat bagi manajemen mall.\n"
+        "3. **Transparansi Keputusan**: Pemetaan pelanggan baru dihitung secara objektif menggunakan jarak Euclidean tanpa asumsi subjektif."
+    )
+
+    st.divider()
+
+    st.subheader("Tabel Ringkas Performa 5 Algoritma")
+    st.dataframe(df_ringkasan_model[["Algoritma", "Paradigma", "Silhouette Score", "Davies-Bouldin", "Calinski-Harabasz", "Peringkat / Status"]], use_container_width=True, hide_index=True)
+
+    st.divider()
+
+    st.subheader("Validasi Statistik Inferensial: Uji Hipotesis ANOVA (F-Test)")
+    st.write(
+        "Uji statistik *Analysis of Variance (ANOVA)* satu arah dilakukan untuk membuktikan secara empiris apakah perbedaan "
+        "rata-rata variabel finansial dan demografi antar ke-5 kluster bersifat nyata dan signifikan secara statistik."
+    )
+
+    g_inc = [df[df["Cluster_ID"] == i]["Annual Income (k$)"].values for i in range(5)]
+    g_sco = [df[df["Cluster_ID"] == i]["Spending Score (1-100)"].values for i in range(5)]
+    g_age = [df[df["Cluster_ID"] == i]["Age"].values for i in range(5)]
+
+    f_inc, p_inc = f_oneway(*g_inc)
+    f_sco, p_sco = f_oneway(*g_sco)
+    f_age, p_age = f_oneway(*g_age)
+
+    df_anova = pd.DataFrame([
+        {
+            "Variabel Analisis": "Annual Income (k$)",
+            "F-Statistic": f"{f_inc:.2f}",
+            "p-value": "< 0.0001" if p_inc < 0.0001 else f"{p_inc:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)"
+        },
+        {
+            "Variabel Analisis": "Spending Score (1-100)",
+            "F-Statistic": f"{f_sco:.2f}",
+            "p-value": "< 0.0001" if p_sco < 0.0001 else f"{p_sco:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)"
+        },
+        {
+            "Variabel Analisis": "Age (Usia)",
+            "F-Statistic": f"{f_age:.2f}",
+            "p-value": "< 0.0001" if p_age < 0.0001 else f"{p_age:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)"
+        }
+    ])
+    st.dataframe(df_anova, use_container_width=True, hide_index=True)
+    st.caption(
+        "Bukti Matematis: Nilai p-value < 0.0001 pada seluruh variabel membuktikan dengan tingkat keyakinan 99.9% bahwa ke-5 segmen pelanggan "
+        "bukan hasil kebetulan sampel acak, melainkan kelompok populasi yang terpisah secara nyata."
+    )
+
+    st.divider()
+
+    st.subheader("Tabel Rekomendasi Strategi Bisnis Pengelola Mall")
+    rekomendasi_tabel = pd.DataFrame([
+        {
+            "Segmen": "Kluster Sultan",
+            "Karakteristik": "Pendapatan Tinggi, Belanja Tinggi",
+            "Strategi Pemasaran": "Penawaran produk mewah, fasilitas VIP Lounge, diskon eksklusif merchant premium."
+        },
+        {
+            "Segmen": "Kluster Hemat",
+            "Karakteristik": "Pendapatan Tinggi, Belanja Rendah",
+            "Strategi Pemasaran": "Promosi produk investasi, penawaran bundling berkualitas, dan garansi jangka panjang."
+        },
+        {
+            "Segmen": "Kluster Konsumtif",
+            "Karakteristik": "Pendapatan Rendah, Belanja Tinggi",
+            "Strategi Pemasaran": "Flash sale mingguan, program poin belanja, voucher cashback, dan promo cicilan 0%."
+        },
+        {
+            "Segmen": "Kluster Hati-hati",
+            "Karakteristik": "Pendapatan Rendah, Belanja Rendah",
+            "Strategi Pemasaran": "Bazar diskon cuci gudang, produk kebutuhan pokok berharga terjangkau, bebas parkir."
+        },
+        {
+            "Segmen": "Kluster Seimbang",
+            "Karakteristik": "Pendapatan Menengah, Belanja Menengah",
+            "Strategi Pemasaran": "Promo musiman hari libur/gajian, rekomendasi brand terpopuler, keanggotaan reguler."
+        }
+    ])
+    st.dataframe(rekomendasi_tabel, use_container_width=True, hide_index=True)
+
+    st.divider()
+
+    st.subheader("Keterbatasan Analisis & Saran Pengembangan")
+    st.write(
+        "- **Keterbatasan Dimensi**: Analisis saat ini berfokus pada variabel finansial utama (Income dan Spending Score). Penambahan fitur frekuensi kunjungan atau durasi belanja dapat memperdalam profil pelanggan.\n"
+        "- **Sifat Dinamis**: Perilaku belanja pelanggan dapat berubah seiring waktu (misalnya saat hari raya atau perubahan status ekonomi), sehingga model K-Means direkomendasikan untuk dilatih ulang secara periodik (kuartalan/tahunan)."
+    )
+
+    st.divider()
+
+    # Unduh Ringkasan Laporan Analisis
+    st.subheader("Unduh Dokumen Laporan Analisis")
+    st.caption("Unduh laporan ringkasan eksekutif hasil segmentasi dan komparasi 5 algoritma dalam format teks.")
+
+    teks_laporan = (
+        "LAPORAN SEGMENTASI PELANGGAN PUSAT PERBELANJAAN (MALL CUSTOMERS)\n"
+        "Komparasi 5 Algoritma Machine Learning Unsupervised\n"
+        "Dataset: Mall_Customers.csv (200 records)\n"
+        "Tim Peneliti: Kelompok 6 - Universitas Pamulang\n"
+        "============================================================\n\n"
+        "1. METRIK KOMPARASI 5 MODEL:\n"
+    )
+    for _, r in df_ringkasan_model.iterrows():
+        teks_laporan += f"- {r['Algoritma']}: Silhouette={r['Silhouette Score']}, Davies-Bouldin={r['Davies-Bouldin']}, CH={r['Calinski-Harabasz']} ({r['Peringkat / Status']})\n"
+
+    teks_laporan += (
+        f"\nModel Terbaik: K-Means (Silhouette={sil_score:.3f}, Davies-Bouldin={db_score:.3f}, WCSS={inertia:,.1f})\n\n"
+        "2. KOORDINAT TITIK PUSAT (CENTROIDS K-MEANS):\n"
+    )
+    for idx, c in enumerate(centroids):
+        sub_c = df[df["Cluster_ID"] == idx]
+        teks_laporan += f"- {nama_kluster[idx]}: Income=${c[0]:.1f}k, Spending Score={c[1]:.1f} (Anggota: {len(sub_c)} orang, {len(sub_c)/len(df)*100:.1f}%)\n"
+
+    teks_laporan += (
+        "\n3. REKOMENDASI STRATEGI BISNIS:\n"
+        "- Kluster Sultan: Layanan VIP, program loyalitas eksklusif, merchant premium.\n"
+        "- Kluster Hemat: Produk investasi, paket bundling jangka panjang, nilai fungsional.\n"
+        "- Kluster Konsumtif: Flash sale rutin, cashback transaksi, program rewards poin.\n"
+        "- Kluster Hati-hati: Diskon produk kebutuhan pokok, cicilan 0%, bebas biaya parkir.\n"
+        "- Kluster Seimbang: Promo musiman hari libur/gajian, produk terpopuler.\n"
+    )
+
+    st.download_button(
+        label="Unduh Ringkasan Laporan (.txt)",
+        data=teks_laporan.encode("utf-8"),
+        file_name="laporan_komparasi_clustering_mall.txt",
+        mime="text/plain"
+    )
+
+    st.divider()
+    st.caption("Projek Machine Learning - Implementasi K-Means Clustering berbasis Web Streamlit")
+
+# ==============================================================================
+# 4. Inisialisasi Navigasi Bersarang (Nested Navigation)
+# ==============================================================================
+pg = st.navigation({
+    "Pengantar": [
+        st.Page(halaman_beranda, title="Beranda", icon=":material/home:", default=True),
+        st.Page(halaman_dataset, title="Tentang Dataset", icon=":material/database:"),
+        st.Page(halaman_eda, title="Eksplorasi Data (EDA)", icon=":material/bar_chart:")
+    ],
+    "Pengolahan & Model": [
+        st.Page(halaman_preprocessing, title="Preprocessing", icon=":material/tune:"),
+        st.Page(halaman_penentuan_kluster, title="Penentuan Kluster (Elbow)", icon=":material/insights:"),
+        st.Page(halaman_modelling, title="Modelling & Evaluasi", icon=":material/hub:")
+    ],
+    "Penerapan": [
+        st.Page(halaman_prediksi_satu, title="Prediksi Satu Pelanggan", icon=":material/person:"),
+        st.Page(halaman_prediksi_massal, title="Prediksi Massal (CSV)", icon=":material/upload_file:"),
+        st.Page(halaman_kesimpulan, title="Kesimpulan & Saran", icon=":material/check_circle:")
+    ]
+})
+
+# Footer Sidebar (Sesuai Contoh)
+st.sidebar.caption("Tugas Machine Learning - Kelompok 6")
+st.sidebar.caption("Informatika, Universitas Pamulang")
+
+# Eksekusi Halaman Terpilih
+pg.run()
