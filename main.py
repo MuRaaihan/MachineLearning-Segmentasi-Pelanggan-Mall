@@ -14,13 +14,252 @@ from sklearn.mixture import GaussianMixture
 from sklearn.metrics import silhouette_score, silhouette_samples, davies_bouldin_score, calinski_harabasz_score
 
 # ==============================================================================
-# 1. Konfigurasi Halaman
+# 1. Konfigurasi Halaman & Tema Visual
 # ==============================================================================
 st.set_page_config(
     page_title="Segmentasi Pelanggan Mall - Machine Learning",
     page_icon=":material/analytics:",
     layout="wide"
 )
+
+PALET_KLUSTER = ["#2563EB", "#10B981", "#F59E0B", "#8B5CF6", "#EF4444"]
+px.defaults.template = "plotly_white"
+px.defaults.color_discrete_sequence = PALET_KLUSTER
+
+def terapkan_tema_visual():
+    st.markdown(
+        """
+        <style>
+        /* Latar belakang utama dengan aksen gradien lembut */
+        [data-testid="stAppViewContainer"] {
+            background-color: #F8FAFC;
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.07) 0%, transparent 42%),
+                radial-gradient(circle at 88% 8%, rgba(16, 185, 129, 0.06) 0%, transparent 38%);
+        }
+
+        [data-testid="stHeader"] {
+            background: rgba(248, 250, 252, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Sidebar berwarna gradien biru-indigo lembut */
+        [data-testid="stSidebar"] {
+            background: linear-gradient(180deg, #EFF6FF 0%, #E0E7FF 100%);
+            border-right: 1px solid #C7D2FE;
+        }
+
+        [data-testid="stSidebarNavLink"] {
+            border-radius: 8px;
+            margin: 2px 6px;
+            transition: all 0.15s ease;
+        }
+
+        [data-testid="stSidebarNavLink"]:hover {
+            background-color: rgba(37, 99, 235, 0.12);
+        }
+
+        [data-testid="stSidebarNavLink"][aria-current="page"] {
+            background: linear-gradient(90deg, #2563EB 0%, #3B82F6 100%);
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+        }
+
+        [data-testid="stSidebarNavLink"][aria-current="page"] span,
+        [data-testid="stSidebarNavLink"][aria-current="page"] p {
+            color: #FFFFFF !important;
+            font-weight: 600 !important;
+        }
+
+        /* Judul halaman dan subjudul */
+        .main h1 {
+            color: #1E3A8A;
+            font-weight: 800;
+            padding-bottom: 0.4rem;
+            border-bottom: 3px solid #2563EB;
+            display: inline-block;
+            margin-bottom: 0.35rem;
+        }
+
+        .main h2, .main h3 {
+            color: #1E40AF;
+            font-weight: 700;
+        }
+
+        /* Kartu kontainer berbingkai */
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background-color: #FFFFFF;
+            border: 1px solid #DBEAFE;
+            border-top: 3px solid #2563EB;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(30, 58, 138, 0.05);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        [data-testid="stVerticalBlockBorderWrapper"]:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.10);
+        }
+
+        /* Tabs bergaya pill modern */
+        [data-baseweb="tab-list"] {
+            background-color: #EEF2FF;
+            padding: 5px;
+            border-radius: 10px;
+            gap: 4px;
+            border: 1px solid #C7D2FE;
+        }
+
+        [data-baseweb="tab"] {
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-weight: 600;
+            color: #334155;
+            background-color: transparent;
+            transition: all 0.15s ease;
+        }
+
+        [data-baseweb="tab"]:hover {
+            background-color: #DBEAFE;
+            color: #1E40AF;
+        }
+
+        [data-baseweb="tab"][aria-selected="true"] {
+            background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+            color: #FFFFFF !important;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+        }
+
+        [data-baseweb="tab-highlight"] {
+            display: none;
+        }
+
+        /* Tombol aksi utama */
+        .stButton > button,
+        [data-testid="stFormSubmitButton"] > button {
+            background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+            transition: all 0.15s ease;
+        }
+
+        .stButton > button:hover,
+        [data-testid="stFormSubmitButton"] > button:hover {
+            background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+            color: #FFFFFF;
+            box-shadow: 0 5px 14px rgba(37, 99, 235, 0.34);
+            transform: translateY(-1px);
+        }
+
+        /* Tombol unduh berwarna hijau emerald */
+        .stDownloadButton > button {
+            background: linear-gradient(135deg, #059669 0%, #0D9488 100%);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(5, 150, 105, 0.22);
+            transition: all 0.15s ease;
+        }
+
+        .stDownloadButton > button:hover {
+            background: linear-gradient(135deg, #047857 0%, #0F766E 100%);
+            color: #FFFFFF;
+            box-shadow: 0 5px 14px rgba(5, 150, 105, 0.34);
+            transform: translateY(-1px);
+        }
+
+        /* Expander dan tabel */
+        [data-testid="stExpander"] {
+            background-color: #FFFFFF;
+            border: 1px solid #C7D2FE;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        [data-testid="stExpander"] summary {
+            background-color: #EFF6FF;
+            font-weight: 600;
+            color: #1E3A8A;
+        }
+
+        /* Komponen Hero Banner dan Kartu Berwarna Khusus */
+        .hero-banner {
+            background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #0D9488 100%);
+            padding: 1.85rem 2.1rem;
+            border-radius: 16px;
+            color: #FFFFFF;
+            box-shadow: 0 10px 28px rgba(30, 58, 138, 0.18);
+            margin-bottom: 1.25rem;
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.75rem;
+        }
+        .hero-title {
+            font-size: 2.05rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin: 0 0 0.4rem 0;
+            color: #FFFFFF;
+        }
+        .hero-subtitle {
+            font-size: 1.0rem;
+            color: rgba(255, 255, 255, 0.90);
+            margin: 0;
+        }
+        .kpi-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 1.05rem 1.2rem;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+        }
+        .kpi-label {
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #64748B;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            margin-bottom: 0.3rem;
+        }
+        .kpi-value {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: #0F172A;
+            line-height: 1.2;
+        }
+        .step-badge {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-bottom: 0.5rem;
+        }
+        .sidebar-footer-card {
+            background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+            color: #FFFFFF;
+            padding: 0.85rem 1rem;
+            border-radius: 10px;
+            margin-top: 0.5rem;
+            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.16);
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+terapkan_tema_visual()
 
 # ==============================================================================
 # 2. Pemuatan Dataset dan Pemodelan Algoritma Clustering
@@ -209,8 +448,18 @@ for nama_m, labels_m in dict_hasil_model.items():
 
 # --- Halaman 1: Beranda ---
 def halaman_beranda():
-    st.title("Segmentasi Pelanggan Mall")
-    st.caption("Implementasi Machine Learning berbasis web dengan Streamlit")
+    st.markdown(
+        """
+        <div class="hero-banner">
+            <div class="hero-badge">MACHINE LEARNING &bull; KELOMPOK 6 &bull; UNIVERSITAS PAMULANG</div>
+            <div class="hero-title">Segmentasi Pelanggan Pusat Perbelanjaan</div>
+            <p class="hero-subtitle">
+                Implementasi K-Means Clustering dan Komparasi 5 Paradigma Unsupervised Learning berbasis Web Streamlit
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
     # Ringkasan proyek dengan poin ringkas (Bukan paragraf panjang)
     st.write(
@@ -219,54 +468,106 @@ def halaman_beranda():
         "- **Pendekatan Ilmiah**: Validasi matematis Elbow Method & Silhouette Analysis, serta komparasi 5 paradigma clustering."
     )
 
-    # 4 Kotak Metrik Ringkasan Utama
+    # 4 Kotak Metrik Ringkasan Utama dengan aksen warna berbeda
     col_m1, col_m2, col_m3, col_m4 = st.columns(4)
 
     with col_m1:
-        with st.container(border=True):
-            st.caption("Jumlah pelanggan")
-            st.subheader(f"{len(df):,}")
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
+                <div class="kpi-label">Jumlah Pelanggan</div>
+                <div class="kpi-value" style="color: #1D4ED8;">{len(df):,}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_m2:
-        with st.container(border=True):
-            st.caption("Algoritma diuji")
-            st.subheader("5 Model")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-top: 4px solid #7C3AED;">
+                <div class="kpi-label">Algoritma Diuji</div>
+                <div class="kpi-value" style="color: #6D28D9;">5 Model</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_m3:
-        with st.container(border=True):
-            st.caption("Model terbaik")
-            st.subheader("K-Means")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-top: 4px solid #059669;">
+                <div class="kpi-label">Model Terbaik</div>
+                <div class="kpi-value" style="color: #047857;">K-Means</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_m4:
-        with st.container(border=True):
-            st.caption("Silhouette Score terbaik")
-            st.subheader(f"{sil_score:.3f}")
+        st.markdown(
+            f"""
+            <div class="kpi-card" style="border-top: 4px solid #0D9488;">
+                <div class="kpi-label">Silhouette Score</div>
+                <div class="kpi-value" style="color: #0F766E;">{sil_score:.3f}</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     st.divider()
 
-    # Bagian Alur Pengerjaan (4 Kartu Berbingkai)
+    # Bagian Alur Pengerjaan (4 Kartu Berbingkai Berwarna)
     st.subheader("Alur pengerjaan")
     col_a1, col_a2, col_a3, col_a4 = st.columns(4)
 
     with col_a1:
-        with st.container(border=True):
-            st.write("**1. Dataset**")
-            st.caption("200 baris, 5 kolom. Pengecekan integritas dan kamus data interaktif.")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-left: 4px solid #2563EB; min-height: 132px;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">TAHAP 1</span>
+                <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">Dataset</div>
+                <div style="font-size: 0.86rem; color: #475569;">200 baris, 5 kolom. Pengecekan integritas dan kamus data interaktif.</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_a2:
-        with st.container(border=True):
-            st.write("**2. EDA & Preprocessing**")
-            st.caption("Pengecekan kualitas 100% lengkap, eliminasi ID, dan seleksi 2 fitur numerik.")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-left: 4px solid #7C3AED; min-height: 132px;">
+                <span class="step-badge" style="background: #EDE9FE; color: #5B21B6;">TAHAP 2</span>
+                <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">EDA &amp; Preprocessing</div>
+                <div style="font-size: 0.86rem; color: #475569;">Pengecekan kualitas 100% lengkap, eliminasi ID, dan seleksi 2 fitur numerik.</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_a3:
-        with st.container(border=True):
-            st.write("**3. Penentuan K Optimal**")
-            st.caption("Validasi objektif K=5 melalui Elbow Method dan evaluasi koefisien Silhouette.")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-left: 4px solid #D97706; min-height: 132px;">
+                <span class="step-badge" style="background: #FEF3C7; color: #92400E;">TAHAP 3</span>
+                <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">Penentuan K Optimal</div>
+                <div style="font-size: 0.86rem; color: #475569;">Validasi objektif K=5 melalui Elbow Method dan evaluasi koefisien Silhouette.</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_a4:
-        with st.container(border=True):
-            st.write("**4. Modelling & Komparasi**")
-            st.caption("Komparasi performa 5 algoritma clustering dan penerapan simulasi prediksi.")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-left: 4px solid #059669; min-height: 132px;">
+                <span class="step-badge" style="background: #D1FAE5; color: #065F46;">TAHAP 4</span>
+                <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">Modelling &amp; Komparasi</div>
+                <div style="font-size: 0.86rem; color: #475569;">Komparasi performa 5 algoritma clustering dan penerapan simulasi prediksi.</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     st.divider()
 
@@ -275,20 +576,42 @@ def halaman_beranda():
     col_k1, col_k2, col_k3 = st.columns(3)
 
     with col_k1:
-        with st.container(border=True):
-            st.write("**DIAN LARASATI**")
-            st.caption("NIM 241011402340")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
+                <span class="step-badge" style="background: #EFF6FF; color: #1D4ED8;">ANGGOTA 1</span>
+                <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">DIAN LARASATI</div>
+                <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011402340</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_k2:
-        with st.container(border=True):
-            st.write("**HADIID ANSYOR**")
-            st.caption("NIM 241011402149")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-top: 4px solid #0D9488;">
+                <span class="step-badge" style="background: #F0FDFA; color: #0F766E;">ANGGOTA 2</span>
+                <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">HADIID ANSYOR</div>
+                <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011402149</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col_k3:
-        with st.container(border=True):
-            st.write("**MUHAMMAD RAIHAN AZAMI**")
-            st.caption("NIM 241011401412")
+        st.markdown(
+            """
+            <div class="kpi-card" style="border-top: 4px solid #7C3AED;">
+                <span class="step-badge" style="background: #F5F3FF; color: #6D28D9;">ANGGOTA 3</span>
+                <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">MUHAMMAD RAIHAN AZAMI</div>
+                <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011401412</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
+    st.write("")
     st.caption("Dosen pengampu: Farizi Ilham, M.Kom.")
     st.caption("Program Studi Informatika, Fakultas Ilmu Komputer, Universitas Pamulang")
 
@@ -674,7 +997,7 @@ def halaman_eda():
                 y=pilih_fitur,
                 color="Kluster",
                 title=f"Sebaran {pilih_fitur} pada Setiap Kluster",
-                color_discrete_sequence=px.colors.qualitative.Dark2
+                color_discrete_sequence=PALET_KLUSTER
             )
             fig_box.update_layout(height=400, showlegend=False)
             st.plotly_chart(fig_box, use_container_width=True)
@@ -735,7 +1058,7 @@ def halaman_eda():
                 size="Age",
                 hover_data=["Gender_ID", "Age"],
                 title="Sebaran Kluster 2D (Pendapatan vs Skor Belanja)",
-                color_discrete_sequence=px.colors.qualitative.Dark2
+                color_discrete_sequence=PALET_KLUSTER
             )
             fig_scat2d.update_layout(height=420)
             st.plotly_chart(fig_scat2d, use_container_width=True)
@@ -748,7 +1071,7 @@ def halaman_eda():
                 z="Age",
                 color="Kluster",
                 title="Sebaran Kluster 3D (Interaktif 360 Derajat)",
-                color_discrete_sequence=px.colors.qualitative.Dark2
+                color_discrete_sequence=PALET_KLUSTER
             )
             fig_scat3d.update_layout(height=420, margin=dict(l=0, r=0, b=0, t=30))
             st.plotly_chart(fig_scat3d, use_container_width=True)
@@ -1016,7 +1339,7 @@ def halaman_penentuan_kluster():
             y="Rata-rata Skor Siluet",
             text="Rata-rata Skor Siluet",
             color="Kluster ID",
-            color_discrete_sequence=px.colors.qualitative.Dark2
+            color_discrete_sequence=PALET_KLUSTER
         )
         fig_sil_k.update_traces(textposition="outside")
         fig_sil_k.update_layout(height=340, showlegend=False, yaxis=dict(range=[0, 0.75]))
@@ -1126,7 +1449,7 @@ def halaman_modelling():
             y="Spending Score (1-100)",
             color=col_nama_kluster,
             title=f"Hasil Pengelompokan Data Menggunakan Algoritma {pilih_algoritma_plot}",
-            color_discrete_sequence=px.colors.qualitative.Dark2
+            color_discrete_sequence=PALET_KLUSTER
         )
         if pilih_algoritma_plot == "K-Means":
             df_cen_km = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
@@ -1192,7 +1515,7 @@ def halaman_modelling():
             y="Spending Score (1-100)",
             color="Kluster",
             title="Hasil Pengelompokan K-Means dan Posisi 5 Centroid",
-            color_discrete_sequence=px.colors.qualitative.Dark2
+            color_discrete_sequence=PALET_KLUSTER
         )
         df_cen_km = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
         fig_km.add_trace(
@@ -1245,7 +1568,7 @@ def halaman_modelling():
 
         kategori_radar = ["Pendapatan Tahunan (k$)", "Skor Belanja (1-100)", "Usia Pelanggan (Thn)"]
         fig_radar = go.Figure()
-        warna_kluster = ["#1E88E5", "#43A047", "#FB8C00", "#8E24AA", "#E53935"]
+        warna_kluster = PALET_KLUSTER
 
         for idx in range(5):
             sub_k = df[df["Cluster_ID"] == idx]
@@ -1288,7 +1611,7 @@ def halaman_modelling():
                 names="Kluster",
                 values="Jumlah",
                 hole=0.4,
-                color_discrete_sequence=px.colors.qualitative.Pastel
+                color_discrete_sequence=PALET_KLUSTER
             )
             fig_km_pie.update_layout(height=380)
             st.plotly_chart(fig_km_pie, use_container_width=True)
@@ -1302,7 +1625,7 @@ def halaman_modelling():
                 orientation="h",
                 text="Jumlah",
                 color="Kluster",
-                color_discrete_sequence=px.colors.qualitative.Pastel
+                color_discrete_sequence=PALET_KLUSTER
             )
             fig_km_bar.update_layout(height=380, showlegend=False)
             st.plotly_chart(fig_km_bar, use_container_width=True)
@@ -1360,7 +1683,7 @@ def halaman_modelling():
             y="Spending Score (1-100)",
             color="Kluster_Sim",
             title=f"Visualisasi Sebaran K-Means untuk K={k_pilihan}",
-            color_discrete_sequence=px.colors.qualitative.Dark2
+            color_discrete_sequence=PALET_KLUSTER
         )
         df_cen_sim = pd.DataFrame(km_sim.cluster_centers_, columns=["Annual Income (k$)", "Spending Score (1-100)"])
         fig_sim.add_trace(
@@ -1530,7 +1853,7 @@ def halaman_prediksi_satu():
         y="Spending Score (1-100)",
         color="Kluster",
         opacity=0.6,
-        color_discrete_sequence=px.colors.qualitative.Dark2
+        color_discrete_sequence=PALET_KLUSTER
     )
     df_cen_all = pd.DataFrame(centroids, columns=["Annual Income (k$)", "Spending Score (1-100)"])
     fig_pred_single.add_trace(
@@ -1661,7 +1984,7 @@ def halaman_prediksi_massal():
                     text="Jumlah",
                     title="Jumlah Pelanggan per Segmen Kluster",
                     color="Kluster",
-                    color_discrete_sequence=px.colors.qualitative.Dark2
+                    color_discrete_sequence=PALET_KLUSTER
                 )
                 fig_batch_bar.update_traces(textposition="outside")
                 fig_batch_bar.update_layout(height=400, showlegend=False)
@@ -1889,9 +2212,17 @@ pg = st.navigation({
     ]
 })
 
-# Footer Sidebar (Sesuai Contoh)
-st.sidebar.caption("Tugas Machine Learning - Kelompok 6")
-st.sidebar.caption("Informatika, Universitas Pamulang")
+# Footer Sidebar Berwarna
+st.sidebar.markdown(
+    """
+    <div class="sidebar-footer-card">
+        <div style="font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9;">TUGAS MACHINE LEARNING</div>
+        <div style="font-size: 0.95rem; font-weight: 800; margin: 2px 0;">Kelompok 6 &bull; 05TPLP010</div>
+        <div style="font-size: 0.76rem; opacity: 0.85;">Informatika, Universitas Pamulang</div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 # Eksekusi Halaman Terpilih
 pg.run()
