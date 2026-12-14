@@ -10,7 +10,7 @@ Proyek ini dikembangkan untuk memenuhi tugas mata kuliah Machine Learning pada P
 
 - **Institusi**: Universitas Pamulang
 - **Fakultas / Program Studi**: Fakultas Ilmu Komputer / Teknik Informatika
-- **Kelas**: 05TPLP010
+- **Kelas**: 05TPLP015
 - **Kelompok**: 6 (Enam)
 - **Dosen Pengampu**: Farizi Ilham, M.Kom.
 
@@ -50,7 +50,7 @@ Proyek ini dikembangkan untuk memenuhi tugas mata kuliah Machine Learning pada P
 
 ### Bagian 1: Pengantar
 1. **Beranda**: Ringkasan eksekutif proyek, 4 kartu metrik utama, alur pengerjaan, profil kelompok, dan tabel pemetaan CRISP-DM.
-2. **Tentang Dataset**: Ringkasan data, kamus kolom, eksplorasi tabel dengan filter dropdown kluster, dan verifikasi kualitas data.
+2. **Tentang Dataset**: Ringkasan data, kamus kolom, eksplorasi tabel dengan filter tombol pil kluster, dan verifikasi kualitas data.
 3. **Eksplorasi Data (EDA)**: Filter dinamis sidebar serta 5 tab visualisasi (Distribusi Kluster, Fitur Kategorikal, Fitur Numerik, Korelasi Pearson, dan Sebaran 2D/3D).
 
 ### Bagian 2: Pengolahan & Model

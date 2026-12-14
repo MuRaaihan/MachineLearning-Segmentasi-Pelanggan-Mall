@@ -2538,7 +2538,7 @@ st.sidebar.markdown(
     """
     <div class="sidebar-footer-card">
         <div style="font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9;">TUGAS MACHINE LEARNING</div>
-        <div style="font-size: 0.95rem; font-weight: 800; margin: 2px 0;">Kelompok 6 &bull; 05TPLP010</div>
+        <div style="font-size: 0.95rem; font-weight: 800; margin: 2px 0;">Kelompok 6 &bull; 05TPLP015</div>
         <div style="font-size: 0.76rem; opacity: 0.85;">Informatika, Universitas Pamulang</div>
     </div>
     """,
