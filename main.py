@@ -7,6 +7,8 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import FancyBboxPatch
 from scipy.cluster.hierarchy import linkage, dendrogram
 from scipy.spatial.distance import cdist
 from scipy.stats import f_oneway
@@ -515,9 +517,9 @@ def halaman_beranda():
     with col_m2:
         st.markdown(
             """
-            <div class="kpi-card" style="border-top: 4px solid #7C3AED;">
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
                 <div class="kpi-label">Algoritma Diuji</div>
-                <div class="kpi-value" style="color: #6D28D9;">5 Model</div>
+                <div class="kpi-value" style="color: #1D4ED8;">5 Model</div>
             </div>
             """,
             unsafe_allow_html=True
@@ -526,9 +528,9 @@ def halaman_beranda():
     with col_m3:
         st.markdown(
             """
-            <div class="kpi-card" style="border-top: 4px solid #059669;">
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
                 <div class="kpi-label">Model Terbaik</div>
-                <div class="kpi-value" style="color: #047857;">K-Means</div>
+                <div class="kpi-value" style="color: #1D4ED8;">K-Means</div>
             </div>
             """,
             unsafe_allow_html=True
@@ -537,9 +539,9 @@ def halaman_beranda():
     with col_m4:
         st.markdown(
             f"""
-            <div class="kpi-card" style="border-top: 4px solid #0D9488;">
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
                 <div class="kpi-label">Silhouette Score</div>
-                <div class="kpi-value" style="color: #0F766E;">{sil_score:.3f}</div>
+                <div class="kpi-value" style="color: #1D4ED8;">{sil_score:.3f}</div>
             </div>
             """,
             unsafe_allow_html=True
@@ -547,7 +549,7 @@ def halaman_beranda():
 
     st.divider()
 
-    # Bagian Alur Pengerjaan (4 Kartu Berbingkai Berwarna)
+    # Bagian Alur Pengerjaan (4 Kartu Berbingkai Biru)
     st.subheader("Alur pengerjaan")
     col_a1, col_a2, col_a3, col_a4 = st.columns(4)
 
@@ -566,8 +568,8 @@ def halaman_beranda():
     with col_a2:
         st.markdown(
             """
-            <div class="kpi-card" style="border-left: 4px solid #7C3AED; min-height: 132px;">
-                <span class="step-badge" style="background: #EDE9FE; color: #5B21B6;">TAHAP 2</span>
+            <div class="kpi-card" style="border-left: 4px solid #2563EB; min-height: 132px;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">TAHAP 2</span>
                 <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">EDA &amp; Preprocessing</div>
                 <div style="font-size: 0.86rem; color: #475569;">Pengecekan kualitas 100% lengkap, eliminasi ID, dan seleksi 2 fitur numerik.</div>
             </div>
@@ -578,8 +580,8 @@ def halaman_beranda():
     with col_a3:
         st.markdown(
             """
-            <div class="kpi-card" style="border-left: 4px solid #D97706; min-height: 132px;">
-                <span class="step-badge" style="background: #FEF3C7; color: #92400E;">TAHAP 3</span>
+            <div class="kpi-card" style="border-left: 4px solid #2563EB; min-height: 132px;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">TAHAP 3</span>
                 <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">Penentuan K Optimal</div>
                 <div style="font-size: 0.86rem; color: #475569;">Validasi objektif K=5 melalui Elbow Method dan evaluasi koefisien Silhouette.</div>
             </div>
@@ -590,8 +592,8 @@ def halaman_beranda():
     with col_a4:
         st.markdown(
             """
-            <div class="kpi-card" style="border-left: 4px solid #059669; min-height: 132px;">
-                <span class="step-badge" style="background: #D1FAE5; color: #065F46;">TAHAP 4</span>
+            <div class="kpi-card" style="border-left: 4px solid #2563EB; min-height: 132px;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">TAHAP 4</span>
                 <div style="font-weight: 700; color: #0F172A; margin-bottom: 4px;">Modelling &amp; Komparasi</div>
                 <div style="font-size: 0.86rem; color: #475569;">Komparasi performa 5 algoritma clustering dan penerapan segmentasi batch.</div>
             </div>
@@ -609,7 +611,7 @@ def halaman_beranda():
         st.markdown(
             """
             <div class="kpi-card" style="border-top: 4px solid #2563EB;">
-                <span class="step-badge" style="background: #EFF6FF; color: #1D4ED8;">ANGGOTA 1</span>
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">ANGGOTA 1</span>
                 <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">DIAN LARASATI</div>
                 <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011402340</div>
             </div>
@@ -620,8 +622,8 @@ def halaman_beranda():
     with col_k2:
         st.markdown(
             """
-            <div class="kpi-card" style="border-top: 4px solid #0D9488;">
-                <span class="step-badge" style="background: #F0FDFA; color: #0F766E;">ANGGOTA 2</span>
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">ANGGOTA 2</span>
                 <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">HADIID ANSYOR</div>
                 <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011402149</div>
             </div>
@@ -632,8 +634,8 @@ def halaman_beranda():
     with col_k3:
         st.markdown(
             """
-            <div class="kpi-card" style="border-top: 4px solid #7C3AED;">
-                <span class="step-badge" style="background: #F5F3FF; color: #6D28D9;">ANGGOTA 3</span>
+            <div class="kpi-card" style="border-top: 4px solid #2563EB;">
+                <span class="step-badge" style="background: #DBEAFE; color: #1E40AF;">ANGGOTA 3</span>
                 <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">MUHAMMAD RAIHAN AZAMI</div>
                 <div style="font-size: 0.88rem; color: #475569; margin-top: 2px;">NIM 241011401412</div>
             </div>
@@ -2375,6 +2377,161 @@ def halaman_strategi_roi():
     ])
     st.dataframe(rekomendasi_tabel, use_container_width=True, hide_index=True)
 
+def render_tabel_mpl(ax, df_tbl, bbox, col_widths=None, font_size=7.6):
+    """Merender DataFrame menjadi tabel bergaya profesional di atas kanvas Matplotlib."""
+    tbl = ax.table(
+        cellText=df_tbl.values,
+        colLabels=df_tbl.columns,
+        colWidths=col_widths,
+        cellLoc="left",
+        colLoc="left",
+        bbox=bbox
+    )
+    tbl.auto_set_font_size(False)
+    tbl.set_fontsize(font_size)
+    for (row, col), cell in tbl.get_celld().items():
+        cell.set_edgecolor("#CBD5E1")
+        cell.set_linewidth(0.6)
+        cell.PAD = 0.06
+        if row == 0:
+            cell.set_facecolor("#1E40AF")
+            cell.set_text_props(color="#FFFFFF", weight="bold")
+        else:
+            cell.set_facecolor("#F8FAFC" if row % 2 == 1 else "#FFFFFF")
+            cell.set_text_props(color="#0F172A")
+
+@st.cache_data
+def buat_laporan_pdf(df_model, df_kluster_tbl, df_anova_tbl, hopkins_val, sil_val, db_val, ch_val, wcss_val, n_prio, eff_roi):
+    """Menghasilkan dokumen laporan eksekutif 2 halaman dalam format PDF."""
+    buf = io.BytesIO()
+    with PdfPages(buf) as pdf:
+        # Halaman 1
+        fig1 = plt.figure(figsize=(8.27, 11.69))
+        ax1 = fig1.add_axes([0, 0, 1, 1])
+        ax1.set_xlim(0, 1)
+        ax1.set_ylim(0, 1)
+        ax1.axis("off")
+
+        ax1.add_patch(FancyBboxPatch((0.05, 0.875), 0.90, 0.085, boxstyle="round,pad=0.008,rounding_size=0.012", facecolor="#1E3A8A", edgecolor="none"))
+        ax1.text(0.07, 0.932, "LAPORAN EKSEKUTIF SEGMENTASI PELANGGAN MALL", fontsize=14, fontweight="bold", color="#FFFFFF")
+        ax1.text(0.07, 0.903, "Komparasi 5 Algoritma Unsupervised Learning & Analisis Strategi Pemasaran", fontsize=9.5, color="#DBEAFE")
+        ax1.text(0.07, 0.882, "Kelompok 6 (05TPLP015)  |  Teknik Informatika, Universitas Pamulang  |  Dosen: Farizi Ilham, M.Kom.", fontsize=8.2, color="#BFDBFE")
+        ax1.text(0.05, 0.850, "Anggota Tim: Dian Larasati (241011402340)  |  Hadiid Ansyor (241011402149)  |  Muhammad Raihan Azami (241011401412)", fontsize=8.2, color="#334155")
+
+        kpis = [
+            ("#2563EB", "HOPKINS STATISTIC", f"{hopkins_val:.3f}", "Layak (H > 0.70)"),
+            ("#2563EB", "KLUSTER OPTIMAL", "K = 5", f"WCSS = {wcss_val:,.1f}"),
+            ("#2563EB", "MODEL TERBAIK", "K-Means", f"Sil {sil_val:.3f} | DBI {db_val:.3f}"),
+            ("#2563EB", "EFISIENSI ROI", f"{eff_roi:.1f}%", f"Fokus {n_prio} plg prioritas")
+        ]
+        for i, (col, lbl, val, sub) in enumerate(kpis):
+            x0 = 0.05 + i * 0.23
+            ax1.add_patch(FancyBboxPatch((x0, 0.755), 0.21, 0.075, boxstyle="round,pad=0.004,rounding_size=0.008", facecolor="#F8FAFC", edgecolor="#CBD5E1", linewidth=0.9))
+            ax1.add_patch(FancyBboxPatch((x0, 0.822), 0.21, 0.008, boxstyle="square,pad=0", facecolor=col, edgecolor="none"))
+            ax1.text(x0 + 0.012, 0.806, lbl, fontsize=7.2, fontweight="bold", color="#64748B")
+            ax1.text(x0 + 0.012, 0.781, val, fontsize=12.5, fontweight="bold", color=col)
+            ax1.text(x0 + 0.012, 0.763, sub, fontsize=7.5, color="#475569")
+
+        ax1.text(0.05, 0.720, "1. RINGKASAN KESIMPULAN PROYEK", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        poin1 = [
+            f"- Model Terbaik: K-Means (K=5) meraih Silhouette {sil_val:.3f}, Davies-Bouldin {db_val:.3f}, dan Calinski-Harabasz {ch_val:.1f}.",
+            "- Konsistensi Lintas Paradigma: Hierarchical (0.553), GMM (0.553), dan BIRCH (0.542) selaras; DBSCAN mendeteksi 16 outlier.",
+            "- Seleksi Fitur 2D: Fitur Annual Income & Spending Score menjaga batas kluster tajam serta interpretasi nilai dolar nyata.",
+            f"- Dampak Bisnis & Penerapan: Strategi tertarget ke {n_prio} pelanggan belanja tinggi menghemat biaya promosi hingga {eff_roi:.1f}%."
+        ]
+        y_curr = 0.696
+        for line in poin1:
+            ax1.text(0.055, y_curr, line, fontsize=8.4, color="#1E293B")
+            y_curr -= 0.023
+
+        ax1.text(0.05, 0.578, "2. TABEL KOMPARASI PERFORMA 5 ALGORITMA CLUSTERING", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        df_m_pdf = df_model[["Algoritma", "Paradigma", "Silhouette Score", "Davies-Bouldin", "Calinski-Harabasz", "Peringkat / Status"]].copy()
+        df_m_pdf["Algoritma"] = df_m_pdf["Algoritma"].replace({
+            "Hierarchical (Agglomerative)": "Hierarchical (Ward)",
+            "Gaussian Mixture (GMM)": "GMM"
+        })
+        df_m_pdf["Peringkat / Status"] = df_m_pdf["Peringkat / Status"].replace({
+            "Model Terbaik (Silhouette Tertinggi)": "Terbaik (Silhouette Tertinggi)",
+            "Peringkat 3 (Bagus untuk Kovarians)": "Peringkat 3 (Kovarians)",
+            "Peringkat 5 (Mendeteksi 16 Outlier)": "Peringkat 5 (16 Outlier)"
+        })
+        df_m_pdf.columns = ["Algoritma", "Paradigma", "Silhouette", "Davies-Bouldin", "Calinski-H", "Status / Peringkat"]
+        render_tabel_mpl(ax1, df_m_pdf, bbox=[0.05, 0.345, 0.90, 0.215], col_widths=[0.18, 0.17, 0.12, 0.14, 0.12, 0.27], font_size=7.5)
+
+        ax1.text(0.05, 0.305, "3. VALIDASI STATISTIK INFERENSIAL (ONE-WAY ANOVA)", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        df_a_pdf = df_anova_tbl.copy()
+        df_a_pdf["Kesimpulan Statistik"] = df_a_pdf["Kesimpulan Statistik"].replace({
+            "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)": "Tolak H0: Perbedaan Pendapatan Nyata",
+            "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)": "Tolak H0: Perbedaan Pola Belanja Nyata",
+            "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)": "Tolak H0: Perbedaan Profil Usia Nyata"
+        })
+        df_a_pdf.columns = ["Variabel Analisis", "F-Statistic", "p-value", "Signifikansi", "Kesimpulan"]
+        render_tabel_mpl(ax1, df_a_pdf, bbox=[0.05, 0.125, 0.90, 0.160], col_widths=[0.22, 0.12, 0.12, 0.13, 0.41], font_size=7.6)
+        ax1.text(0.05, 0.098, "Catatan: Nilai p-value < 0.0001 membuktikan perbedaan antarkluster signifikan secara statistik (keyakinan 99,9%).", fontsize=7.8, color="#475569")
+        ax1.text(0.50, 0.035, "Halaman 1 dari 2  |  Laporan Segmentasi Pelanggan Mall (Dataset: Mall_Customers.csv, 200 Observasi)", ha="center", fontsize=8.0, color="#64748B")
+        pdf.savefig(fig1)
+        plt.close(fig1)
+
+        # Halaman 2
+        fig2 = plt.figure(figsize=(8.27, 11.69))
+        ax2 = fig2.add_axes([0, 0, 1, 1])
+        ax2.set_xlim(0, 1)
+        ax2.set_ylim(0, 1)
+        ax2.axis("off")
+
+        ax2.add_patch(FancyBboxPatch((0.05, 0.905), 0.90, 0.055, boxstyle="round,pad=0.008,rounding_size=0.010", facecolor="#1E3A8A", edgecolor="none"))
+        ax2.text(0.07, 0.935, "PROFIL 5 SEGMEN KLUSTER, STRATEGI BISNIS & SARAN PENGEMBANGAN", fontsize=12.0, fontweight="bold", color="#FFFFFF")
+        ax2.text(0.07, 0.913, "Hasil Pengelompokan K-Means Clustering (K=5) pada 200 Pengunjung Mall", fontsize=8.8, color="#DBEAFE")
+
+        ax2.text(0.05, 0.870, "4. RINCIAN PROFIL 5 KLUSTER SEGMEN PELANGGAN", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        df_k_pdf = df_kluster_tbl.copy()
+        df_k_pdf["Karakteristik Utama"] = df_k_pdf["Karakteristik Utama"].replace({
+            "Pendapatan Tinggi, Pengeluaran Tinggi (Prioritas Utama / VIP)": "Pendapatan Tinggi, Belanja Tinggi (VIP)",
+            "Pendapatan Tinggi, Pengeluaran Rendah (Potensial untuk Dikonversi)": "Pendapatan Tinggi, Belanja Rendah (Konversi)",
+            "Pendapatan Rendah, Pengeluaran Tinggi (Sensitif Promo & Cicilan)": "Pendapatan Rendah, Belanja Tinggi (Promo)",
+            "Pendapatan Rendah, Pengeluaran Rendah (Sensitif Harga & Diskon)": "Pendapatan Rendah, Belanja Rendah (Diskon)",
+            "Pendapatan Menengah, Pengeluaran Menengah (Segmen Mayoritas Reguler)": "Pendapatan Menengah, Belanja Menengah"
+        })
+        df_k_pdf["Jumlah Anggota"] = df_k_pdf["Jumlah Anggota"].str.replace(" orang", " org", regex=False)
+        df_k_pdf.columns = ["Kluster", "Nama Segmen", "Karakteristik", "Income", "Skor", "Anggota"]
+        render_tabel_mpl(ax2, df_k_pdf, bbox=[0.05, 0.610, 0.90, 0.240], col_widths=[0.09, 0.15, 0.39, 0.10, 0.09, 0.18], font_size=7.4)
+
+        ax2.text(0.05, 0.568, "5. REKOMENDASI STRATEGI PEMASARAN PER SEGMEN", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        strategi = [
+            "- Kluster Sultan (39 org / 19.5%): Program loyalitas VIP eksklusif, personal shopper, undangan private preview merek mewah.",
+            "- Kluster Hemat (35 org / 17.5%): Kampanye produk berkualitas jangka panjang, paket bundling premium, voucher bersyarat.",
+            "- Kluster Konsumtif (22 org / 11.0%): Flash sale mingguan, promo cashback, poin reward transaksi, dan cicilan 0%.",
+            "- Kluster Hati-hati (23 org / 11.5%): Bazar diskon cuci gudang, promosi kebutuhan pokok terjangkau, dan hemat parkir.",
+            "- Kluster Seimbang (81 org / 40.5%): Promo musiman akhir pekan dan gajian, keanggotaan reguler, tenant keluarga."
+        ]
+        y_curr = 0.542
+        for line in strategi:
+            ax2.text(0.055, y_curr, line, fontsize=8.4, color="#1E293B")
+            y_curr -= 0.028
+
+        ax2.text(0.05, 0.370, "6. KETERBATASAN PENELITIAN & SARAN PENGEMBANGAN", fontsize=10.5, fontweight="bold", color="#1E3A8A")
+        saran = [
+            "Keterbatasan Penelitian:",
+            "- Cakupan fitur saat ini berbasis 200 sampel historis dengan dua variabel utama (Annual Income dan Spending Score).",
+            "- Perilaku belanja pengunjung bersifat dinamis mengikuti tren musiman, hari raya, dan perubahan kondisi ekonomi.",
+            "",
+            "Saran Pengembangan & Operasional:",
+            "- Saran Data (RFM): Tambahkan variabel Recency, Frequency, dan nilai transaksi aktual untuk memperkaya profil segmen.",
+            "- Saran Operasional: Jalankan re-clustering berkala (per kuartal) pada data transaksi baru via menu Segmentasi Batch (CSV).",
+            "- Saran Bisnis: Prioritaskan retensi VIP pada Kluster Sultan (19.5%) dan program konversi pada Kluster Hemat (17.5%)."
+        ]
+        y_curr = 0.342
+        for line in saran:
+            fw = "bold" if line.endswith(":") else "normal"
+            ax2.text(0.055, y_curr, line, fontsize=8.4, fontweight=fw, color="#1E293B")
+            y_curr -= 0.025
+
+        ax2.text(0.50, 0.035, "Halaman 2 dari 2  |  Kelompok 6 (05TPLP015)  |  Universitas Pamulang", ha="center", fontsize=8.0, color="#64748B")
+        pdf.savefig(fig2)
+        plt.close(fig2)
+    buf.seek(0)
+    return buf.getvalue()
+
 # --- Halaman 9: Kesimpulan & Saran ---
 def halaman_kesimpulan():
     st.title("Kesimpulan & Saran")
@@ -2388,9 +2545,9 @@ def halaman_kesimpulan():
     k1, k2, k3, k4 = st.columns(4)
     kpi_kesimpulan = [
         ("#2563EB", "#1D4ED8", "Pelanggan Tersegmentasi", f"{len(df):,} Orang", f"100% lengkap (Hopkins {hopkins_score:.3f})"),
-        ("#7C3AED", "#6D28D9", "Jumlah Segmen Pasar", "5 Kluster", "Tervalidasi Elbow & Silhouette"),
-        ("#059669", "#047857", "Model Terbaik", "K-Means", f"Silhouette {sil_score:.3f} | DBI {db_score:.3f}"),
-        ("#0D9488", "#0F766E", "Efisiensi Anggaran ROI", f"{efisiensi_roi:.1f}%", f"Fokus {n_prioritas} pelanggan belanja tinggi")
+        ("#2563EB", "#1D4ED8", "Jumlah Segmen Pasar", "5 Kluster", "Tervalidasi Elbow & Silhouette"),
+        ("#2563EB", "#1D4ED8", "Model Terbaik", "K-Means", f"Silhouette {sil_score:.3f} | DBI {db_score:.3f}"),
+        ("#2563EB", "#1D4ED8", "Efisiensi Anggaran ROI", f"{efisiensi_roi:.1f}%", f"Fokus {n_prioritas} pelanggan belanja tinggi")
     ]
     for col_k, (border_col, val_col, lbl, val, sub_lbl) in zip([k1, k2, k3, k4], kpi_kesimpulan):
         with col_k:
@@ -2427,17 +2584,17 @@ def halaman_kesimpulan():
     st.subheader("Profil 5 Kluster Segmen Pelanggan (Hasil K-Means)")
     fokus_aksi_singkat = {
         "Sultan": ("VIP & Produk Mewah", "#DBEAFE", "#1E40AF"),
-        "Hemat": ("Konversi Paket Hemat", "#D1FAE5", "#065F46"),
-        "Konsumtif": ("Flash Sale & Cicilan 0%", "#FEF3C7", "#92400E"),
-        "Hati-hati": ("Diskon & Harga Terjangkau", "#FEE2E2", "#991B1B"),
-        "Seimbang": ("Promo Reguler & Musiman", "#EDE9FE", "#5B21B6")
+        "Hemat": ("Konversi Paket Hemat", "#DBEAFE", "#1E40AF"),
+        "Konsumtif": ("Flash Sale & Cicilan 0%", "#DBEAFE", "#1E40AF"),
+        "Hati-hati": ("Diskon & Harga Terjangkau", "#DBEAFE", "#1E40AF"),
+        "Seimbang": ("Promo Reguler & Musiman", "#DBEAFE", "#1E40AF")
     }
     cols_kluster = st.columns(5)
     for cid, col_card in enumerate(cols_kluster):
         sub_c = df[df["Cluster_ID"] == cid]
         nama_p = nama_kluster[cid].split(" (")[0].replace("Kluster ", "")
-        fokus_txt, bg_badge, fg_badge = fokus_aksi_singkat.get(nama_p, ("Strategi Khusus", "#F1F5F9", "#334155"))
-        warna_atas = PALET_KLUSTER[cid % len(PALET_KLUSTER)]
+        fokus_txt, bg_badge, fg_badge = fokus_aksi_singkat.get(nama_p, ("Strategi Khusus", "#DBEAFE", "#1E40AF"))
+        warna_atas = "#2563EB"
         with col_card:
             st.markdown(
                 f"""
@@ -2445,7 +2602,7 @@ def halaman_kesimpulan():
                     <div>
                         <span class="step-badge" style="background: {bg_badge}; color: {fg_badge};">KLUSTER {cid}</span>
                         <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">{nama_p}</div>
-                        <div style="font-size: 0.88rem; font-weight: 700; color: {warna_atas}; margin-top: 2px;">{len(sub_c)} orang ({len(sub_c)/len(df)*100:.1f}%)</div>
+                        <div style="font-size: 0.88rem; font-weight: 700; color: #1D4ED8; margin-top: 2px;">{len(sub_c)} orang ({len(sub_c)/len(df)*100:.1f}%)</div>
                     </div>
                     <div style="font-size: 0.78rem; color: #475569; border-top: 1px solid #E2E8F0; padding-top: 6px; margin-top: 6px;">
                         Income: <b>${centroids[cid][0]:.1f}k</b> | Skor: <b>{centroids[cid][1]:.1f}</b><br>
@@ -2458,13 +2615,57 @@ def halaman_kesimpulan():
 
     st.write("")
 
-    # Hitung Uji ANOVA sebelum tab
+    # Hitung data ringkasan kluster & ANOVA sebelum tab agar dapat dipakai ulang oleh PDF
+    deskripsi_karakteristik = {
+        "Sultan": "Pendapatan Tinggi, Pengeluaran Tinggi (Prioritas Utama / VIP)",
+        "Hemat": "Pendapatan Tinggi, Pengeluaran Rendah (Potensial untuk Dikonversi)",
+        "Konsumtif": "Pendapatan Rendah, Pengeluaran Tinggi (Sensitif Promo & Cicilan)",
+        "Hati-hati": "Pendapatan Rendah, Pengeluaran Rendah (Sensitif Harga & Diskon)",
+        "Seimbang": "Pendapatan Menengah, Pengeluaran Menengah (Segmen Mayoritas Reguler)"
+    }
+    tabel_ringkas_kluster = []
+    for cid in range(5):
+        sub_c = df[df["Cluster_ID"] == cid]
+        nama_pendek = nama_kluster[cid].split(" (")[0].replace("Kluster ", "")
+        tabel_ringkas_kluster.append({
+            "Kluster": f"Kluster {cid}",
+            "Nama Segmen": f"Kluster {nama_pendek}",
+            "Karakteristik Utama": deskripsi_karakteristik.get(nama_pendek, nama_kluster[cid]),
+            "Pusat Pendapatan": f"${centroids[cid][0]:.1f}k",
+            "Pusat Skor Belanja": f"{centroids[cid][1]:.1f}",
+            "Jumlah Anggota": f"{len(sub_c)} orang ({len(sub_c) / len(df) * 100:.1f}%)"
+        })
+    df_kluster_detail = pd.DataFrame(tabel_ringkas_kluster)
+
     g_inc = [df[df["Cluster_ID"] == i]["Annual Income (k$)"].values for i in range(5)]
     g_sco = [df[df["Cluster_ID"] == i]["Spending Score (1-100)"].values for i in range(5)]
     g_age = [df[df["Cluster_ID"] == i]["Age"].values for i in range(5)]
     f_inc, p_inc = f_oneway(*g_inc)
     f_sco, p_sco = f_oneway(*g_sco)
     f_age, p_age = f_oneway(*g_age)
+    df_anova = pd.DataFrame([
+        {
+            "Variabel Analisis": "Annual Income (k$)",
+            "F-Statistic": f"{f_inc:.2f}",
+            "p-value": "< 0.0001" if p_inc < 0.0001 else f"{p_inc:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)"
+        },
+        {
+            "Variabel Analisis": "Spending Score (1-100)",
+            "F-Statistic": f"{f_sco:.2f}",
+            "p-value": "< 0.0001" if p_sco < 0.0001 else f"{p_sco:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)"
+        },
+        {
+            "Variabel Analisis": "Age (Usia)",
+            "F-Statistic": f"{f_age:.2f}",
+            "p-value": "< 0.0001" if p_age < 0.0001 else f"{p_age:.4f}",
+            "Tingkat Signifikansi": "Alfa = 0.01",
+            "Kesimpulan Statistik": "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)"
+        }
+    ])
 
     # 3 Tab Pembuktian Detail (Rapi dan Mudah Dipindai)
     tab_k_segmen, tab_k_model, tab_k_anova = st.tabs([
@@ -2472,26 +2673,7 @@ def halaman_kesimpulan():
     ])
 
     with tab_k_segmen:
-        deskripsi_karakteristik = {
-            "Sultan": "Pendapatan Tinggi, Pengeluaran Tinggi (Prioritas Utama / VIP)",
-            "Hemat": "Pendapatan Tinggi, Pengeluaran Rendah (Potensial untuk Dikonversi)",
-            "Konsumtif": "Pendapatan Rendah, Pengeluaran Tinggi (Sensitif Promo & Cicilan)",
-            "Hati-hati": "Pendapatan Rendah, Pengeluaran Rendah (Sensitif Harga & Diskon)",
-            "Seimbang": "Pendapatan Menengah, Pengeluaran Menengah (Segmen Mayoritas Reguler)"
-        }
-        tabel_ringkas_kluster = []
-        for cid in range(5):
-            sub_c = df[df["Cluster_ID"] == cid]
-            nama_pendek = nama_kluster[cid].split(" (")[0].replace("Kluster ", "")
-            tabel_ringkas_kluster.append({
-                "Kluster": f"Kluster {cid}",
-                "Nama Segmen": f"Kluster {nama_pendek}",
-                "Karakteristik Utama": deskripsi_karakteristik.get(nama_pendek, nama_kluster[cid]),
-                "Pusat Pendapatan": f"${centroids[cid][0]:.1f}k",
-                "Pusat Skor Belanja": f"{centroids[cid][1]:.1f}",
-                "Jumlah Anggota": f"{len(sub_c)} orang ({len(sub_c) / len(df) * 100:.1f}%)"
-            })
-        st.dataframe(pd.DataFrame(tabel_ringkas_kluster), use_container_width=True, hide_index=True)
+        st.dataframe(df_kluster_detail, use_container_width=True, hide_index=True)
 
     with tab_k_model:
         st.dataframe(
@@ -2505,29 +2687,6 @@ def halaman_kesimpulan():
         )
 
     with tab_k_anova:
-        df_anova = pd.DataFrame([
-            {
-                "Variabel Analisis": "Annual Income (k$)",
-                "F-Statistic": f"{f_inc:.2f}",
-                "p-value": "< 0.0001" if p_inc < 0.0001 else f"{p_inc:.4f}",
-                "Tingkat Signifikansi": "Alfa = 0.01",
-                "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)"
-            },
-            {
-                "Variabel Analisis": "Spending Score (1-100)",
-                "F-Statistic": f"{f_sco:.2f}",
-                "p-value": "< 0.0001" if p_sco < 0.0001 else f"{p_sco:.4f}",
-                "Tingkat Signifikansi": "Alfa = 0.01",
-                "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)"
-            },
-            {
-                "Variabel Analisis": "Age (Usia)",
-                "F-Statistic": f"{f_age:.2f}",
-                "p-value": "< 0.0001" if p_age < 0.0001 else f"{p_age:.4f}",
-                "Tingkat Signifikansi": "Alfa = 0.01",
-                "Kesimpulan Statistik": "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)"
-            }
-        ])
         st.dataframe(df_anova, use_container_width=True, hide_index=True)
         st.caption(
             "Bukti Matematis: Nilai p-value < 0.0001 pada seluruh variabel membuktikan dengan tingkat keyakinan 99,9% bahwa ke-5 segmen pelanggan "
@@ -2557,51 +2716,21 @@ def halaman_kesimpulan():
 
     st.divider()
 
-    # Unduh Ringkasan Laporan Analisis Lengkap
-    st.subheader("Unduh Dokumen Laporan Analisis")
-    st.caption("Unduh laporan ringkasan eksekutif lengkap mencakup kelayakan data, komparasi 5 algoritma, uji ANOVA, profil 5 kluster, dan efisiensi ROI.")
+    # Unduh Ringkasan Laporan Analisis Lengkap (PDF)
+    st.subheader("Unduh Dokumen Laporan Analisis (PDF)")
+    st.caption("Unduh laporan ringkasan eksekutif 2 halaman dalam format PDF mencakup kelayakan data, komparasi 5 algoritma, uji ANOVA, profil 5 kluster, dan efisiensi ROI.")
 
-    teks_laporan = (
-        "LAPORAN SEGMENTASI PELANGGAN PUSAT PERBELANJAAN (MALL CUSTOMERS)\n"
-        "Komparasi 5 Algoritma Machine Learning Unsupervised\n"
-        "Dataset: Mall_Customers.csv (200 records)\n"
-        "Tim Peneliti: Kelompok 6 (05TPLP015) - Universitas Pamulang\n"
-        "============================================================\n\n"
-        "1. UJI KELAYAKAN & PENENTUAN KLUSTER:\n"
-        f"- Hopkins Statistic (Tendensi Kluster): {hopkins_score:.3f} (Layak, ambang > 0.70)\n"
-        f"- Jumlah Kluster Optimal: K=5 (WCSS Elbow={inertia:,.1f})\n"
-        f"- Efisiensi Anggaran Promosi ROI: Hemat {efisiensi_roi:.1f}% (Fokus {n_prioritas} pelanggan Sultan & Konsumtif)\n\n"
-        "2. METRIK KOMPARASI 5 MODEL:\n"
-    )
-    for _, r in df_ringkasan_model.iterrows():
-        teks_laporan += f"- {r['Algoritma']}: Silhouette={r['Silhouette Score']}, Davies-Bouldin={r['Davies-Bouldin']}, CH={r['Calinski-Harabasz']} ({r['Peringkat / Status']})\n"
-
-    teks_laporan += (
-        f"\nModel Terbaik: K-Means (Silhouette={sil_score:.3f}, Davies-Bouldin={db_score:.3f}, CH={ch_score:.1f})\n\n"
-        "3. VALIDASI STATISTIK INFERENSIAL (ONE-WAY ANOVA):\n"
-        f"- Annual Income (k$): F={f_inc:.2f}, p-value < 0.0001 (Sangat Signifikan)\n"
-        f"- Spending Score (1-100): F={f_sco:.2f}, p-value < 0.0001 (Sangat Signifikan)\n"
-        f"- Age (Usia): F={f_age:.2f}, p-value < 0.0001 (Signifikan)\n\n"
-        "4. KOORDINAT TITIK PUSAT & PROFIL 5 KLUSTER (K-MEANS):\n"
-    )
-    for idx, c in enumerate(centroids):
-        sub_c = df[df["Cluster_ID"] == idx]
-        teks_laporan += f"- Kluster {idx} ({nama_kluster[idx]}): Income=${c[0]:.1f}k, Spending Score={c[1]:.1f} | Anggota: {len(sub_c)} orang ({len(sub_c)/len(df)*100:.1f}%)\n"
-
-    teks_laporan += (
-        "\n5. REKOMENDASI STRATEGI BISNIS:\n"
-        "- Kluster Sultan: Layanan VIP, program loyalitas eksklusif, merchant premium.\n"
-        "- Kluster Hemat: Produk investasi, paket bundling jangka panjang, nilai fungsional.\n"
-        "- Kluster Konsumtif: Flash sale rutin, cashback transaksi, program rewards poin, cicilan 0%.\n"
-        "- Kluster Hati-hati: Diskon produk kebutuhan pokok, bazar cuci gudang, bebas biaya parkir.\n"
-        "- Kluster Seimbang: Promo musiman hari libur/gajian, produk terpopuler.\n"
+    pdf_bytes = buat_laporan_pdf(
+        df_ringkasan_model, df_kluster_detail, df_anova,
+        hopkins_score, sil_score, db_score, ch_score, inertia,
+        n_prioritas, efisiensi_roi
     )
 
     st.download_button(
-        label="Unduh Ringkasan Laporan Lengkap (.txt)",
-        data=teks_laporan.encode("utf-8"),
-        file_name="laporan_komparasi_clustering_mall.txt",
-        mime="text/plain"
+        label="Unduh Ringkasan Laporan Lengkap (.pdf)",
+        data=pdf_bytes,
+        file_name="laporan_komparasi_clustering_mall.pdf",
+        mime="application/pdf"
     )
 
     st.divider()

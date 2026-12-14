@@ -61,7 +61,7 @@ Proyek ini dikembangkan untuk memenuhi tugas mata kuliah Machine Learning pada P
 ### Bagian 3: Penerapan
 7. **Segmentasi Batch (CSV)**: Pengelompokan kolektif untuk sekumpulan data pelanggan baru (minimal 10 baris data valid) dengan mode utama klusterisasi mandiri (*re-clustering*) menggunakan algoritma pilihan serta penempatan ke 5 segmen referensi berdasarkan jarak *centroid* terdekat.
 8. **Strategi Bisnis & ROI**: Kalkulator simulasi nilai ekonomi efisiensi anggaran promosi tertarget dan matriks rekomendasi pemasaran 5 segmen pelanggan.
-9. **Kesimpulan & Saran**: Ringkasan teknis 5 algoritma, validasi statistik inferensial One-Way ANOVA, batasan riset, dan unduhan laporan teks eksekutif.
+9. **Kesimpulan & Saran**: Ringkasan teknis 5 algoritma, validasi statistik inferensial One-Way ANOVA, batasan riset, dan unduhan laporan eksekutif PDF.
 
 ---
 
