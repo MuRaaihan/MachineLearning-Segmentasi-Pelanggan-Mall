@@ -2378,132 +2378,227 @@ def halaman_strategi_roi():
 # --- Halaman 9: Kesimpulan & Saran ---
 def halaman_kesimpulan():
     st.title("Kesimpulan & Saran")
-    st.caption("Rangkuman Evaluasi Ilmiah 5 Algoritma Clustering, Validasi Statistik ANOVA, dan Laporan Eksekutif")
-    st.divider()
+    st.caption("Rangkuman Evaluasi Ilmiah 5 Algoritma Clustering, Validasi Statistik ANOVA, Dampak Bisnis, dan Laporan Eksekutif")
 
-    # 4 Kotak Metrik Ringkasan Kesimpulan
+    n_prioritas = int((df["Kluster"].str.contains("Sultan|Konsumtif")).sum())
+    efisiensi_roi = (1 - n_prioritas / len(df)) * 100
+    n_outlier_dbscan = int(df_ringkasan_model.loc[df_ringkasan_model["Algoritma"] == "DBSCAN", "Noise (Outlier)"].values[0])
+
+    # 4 Kartu KPI Utama dengan tinggi seragam dan aksen warna konsisten
     k1, k2, k3, k4 = st.columns(4)
-    with k1:
-        with st.container(border=True):
-            st.caption("Total Pelanggan Tersegmentasi")
-            st.subheader("200 Orang")
-    with k2:
-        with st.container(border=True):
-            st.caption("Jumlah Segmen Pasar")
-            st.subheader("5 Kluster")
-    with k3:
-        with st.container(border=True):
-            st.caption("Silhouette Score Terbaik")
-            st.subheader(f"{sil_score:.3f}")
-    with k4:
-        with st.container(border=True):
-            st.caption("Model Terpilih")
-            st.subheader("K-Means")
+    kpi_kesimpulan = [
+        ("#2563EB", "#1D4ED8", "Pelanggan Tersegmentasi", f"{len(df):,} Orang", f"100% lengkap (Hopkins {hopkins_score:.3f})"),
+        ("#7C3AED", "#6D28D9", "Jumlah Segmen Pasar", "5 Kluster", "Tervalidasi Elbow & Silhouette"),
+        ("#059669", "#047857", "Model Terbaik", "K-Means", f"Silhouette {sil_score:.3f} | DBI {db_score:.3f}"),
+        ("#0D9488", "#0F766E", "Efisiensi Anggaran ROI", f"{efisiensi_roi:.1f}%", f"Fokus {n_prioritas} pelanggan belanja tinggi")
+    ]
+    for col_k, (border_col, val_col, lbl, val, sub_lbl) in zip([k1, k2, k3, k4], kpi_kesimpulan):
+        with col_k:
+            st.markdown(
+                f"""
+                <div class="kpi-card" style="border-top: 4px solid {border_col}; min-height: 122px; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div class="kpi-label">{lbl}</div>
+                    <div class="kpi-value" style="color: {val_col};">{val}</div>
+                    <div style="font-size: 0.80rem; color: #64748B; margin-top: 4px;">{sub_lbl}</div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+    st.write("")
+
+    # Intisari Kesimpulan Utama Proyek
+    with st.container(border=True):
+        st.subheader("Kesimpulan Utama Proyek Machine Learning")
+        st.write(
+            f"1. **Keunggulan Model K-Means**: Dari 5 paradigma *unsupervised learning* yang diuji, K-Means meraih performa terbaik "
+            f"(Silhouette **{sil_score:.3f}**, Calinski-Harabasz **{ch_score:.1f}**, Davies-Bouldin **{db_score:.3f}**), "
+            f"selaras dengan Hierarchical (**0.553**), GMM (**0.553**), dan BIRCH (**0.542**), sementara DBSCAN mendeteksi **{n_outlier_dbscan} pelanggan outlier**.\n"
+            "2. **Validitas 5 Segmen & Signifikansi Statistik**: Penentuan `K=5` terbukti optimal oleh *Elbow Method* (`WCSS = 44,448.5`) dan seluruh kluster memiliki skor siluet di atas `0.50`, "
+            "serta diperkuat uji ANOVA (`p-value < 0.0001`) yang membuktikan perbedaan antarkluster nyata dengan keyakinan **99,9%**.\n"
+            "3. **Kelebihan Fitur Finansial 2D**: Penggunaan langsung `Annual Income` dan `Spending Score` menjaga interpretabilitas bisnis dalam satuan dolar nyata tanpa distorsi skala.\n"
+            f"4. **Dampak Bisnis & Penerapan Batch**: Pemfokusan promosi ke segmen belanja tinggi (Sultan & Konsumtif: **{n_prioritas} orang**) berpotensi menghemat anggaran promosi hingga **{efisiensi_roi:.1f}%**, "
+            "dan implementasi model dijalankan secara kolektif (*Segmentasi Batch CSV* minimal 10 data)."
+        )
 
     st.divider()
 
-    st.subheader("Kesimpulan Proyek Machine Learning")
-    st.write(
-        "1. **Keunggulan K-Means**: Evaluasi terhadap 5 algoritma membuktikan K-Means memiliki performa tertinggi "
-        "(Silhouette 0,554, Calinski-Harabasz 247,4, dan Davies-Bouldin 0,573) dengan kecepatan komputasi tercepat.\n"
-        "2. **Seleksi Fitur 2D**: Penggunaan langsung fitur Annual Income dan Spending Score terbukti menghasilkan segmentasi yang tajam dan memiliki interpretabilitas finansial yang kuat bagi manajemen mall.\n"
-        "3. **Penerapan Berbasis Populasi (Batch)**: Pengelompokan data baru diterapkan secara kolektif (minimal 10 baris data batch) menggunakan pemetaan jarak Euclidean maupun klusterisasi ulang mandiri agar struktur segmen tetap akurat secara statistik."
-    )
+    # 5 Kartu Ringkas Segmen Pelanggan Terbentuk
+    st.subheader("Profil 5 Kluster Segmen Pelanggan (Hasil K-Means)")
+    fokus_aksi_singkat = {
+        "Sultan": ("VIP & Produk Mewah", "#DBEAFE", "#1E40AF"),
+        "Hemat": ("Konversi Paket Hemat", "#D1FAE5", "#065F46"),
+        "Konsumtif": ("Flash Sale & Cicilan 0%", "#FEF3C7", "#92400E"),
+        "Hati-hati": ("Diskon & Harga Terjangkau", "#FEE2E2", "#991B1B"),
+        "Seimbang": ("Promo Reguler & Musiman", "#EDE9FE", "#5B21B6")
+    }
+    cols_kluster = st.columns(5)
+    for cid, col_card in enumerate(cols_kluster):
+        sub_c = df[df["Cluster_ID"] == cid]
+        nama_p = nama_kluster[cid].split(" (")[0].replace("Kluster ", "")
+        fokus_txt, bg_badge, fg_badge = fokus_aksi_singkat.get(nama_p, ("Strategi Khusus", "#F1F5F9", "#334155"))
+        warna_atas = PALET_KLUSTER[cid % len(PALET_KLUSTER)]
+        with col_card:
+            st.markdown(
+                f"""
+                <div class="kpi-card" style="border-top: 4px solid {warna_atas}; min-height: 168px; display: flex; flex-direction: column; justify-content: space-between; padding: 0.95rem;">
+                    <div>
+                        <span class="step-badge" style="background: {bg_badge}; color: {fg_badge};">KLUSTER {cid}</span>
+                        <div style="font-weight: 800; font-size: 1.02rem; color: #0F172A;">{nama_p}</div>
+                        <div style="font-size: 0.88rem; font-weight: 700; color: {warna_atas}; margin-top: 2px;">{len(sub_c)} orang ({len(sub_c)/len(df)*100:.1f}%)</div>
+                    </div>
+                    <div style="font-size: 0.78rem; color: #475569; border-top: 1px solid #E2E8F0; padding-top: 6px; margin-top: 6px;">
+                        Income: <b>${centroids[cid][0]:.1f}k</b> | Skor: <b>{centroids[cid][1]:.1f}</b><br>
+                        Fokus: {fokus_txt}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
 
-    st.divider()
+    st.write("")
 
-    st.subheader("Tabel Ringkas Performa 5 Algoritma")
-    st.dataframe(df_ringkasan_model[["Algoritma", "Paradigma", "Silhouette Score", "Davies-Bouldin", "Calinski-Harabasz", "Peringkat / Status"]], use_container_width=True, hide_index=True)
-
-    st.divider()
-
-    st.subheader("Validasi Statistik Inferensial: Uji Hipotesis ANOVA (F-Test)")
-    st.write(
-        "Uji statistik *Analysis of Variance (ANOVA)* satu arah dilakukan untuk membuktikan secara empiris apakah perbedaan "
-        "rata-rata variabel finansial dan demografi antar ke-5 kluster bersifat nyata dan signifikan secara statistik."
-    )
-
+    # Hitung Uji ANOVA sebelum tab
     g_inc = [df[df["Cluster_ID"] == i]["Annual Income (k$)"].values for i in range(5)]
     g_sco = [df[df["Cluster_ID"] == i]["Spending Score (1-100)"].values for i in range(5)]
     g_age = [df[df["Cluster_ID"] == i]["Age"].values for i in range(5)]
-
     f_inc, p_inc = f_oneway(*g_inc)
     f_sco, p_sco = f_oneway(*g_sco)
     f_age, p_age = f_oneway(*g_age)
 
-    df_anova = pd.DataFrame([
-        {
-            "Variabel Analisis": "Annual Income (k$)",
-            "F-Statistic": f"{f_inc:.2f}",
-            "p-value": "< 0.0001" if p_inc < 0.0001 else f"{p_inc:.4f}",
-            "Tingkat Signifikansi": "Alfa = 0.01",
-            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)"
-        },
-        {
-            "Variabel Analisis": "Spending Score (1-100)",
-            "F-Statistic": f"{f_sco:.2f}",
-            "p-value": "< 0.0001" if p_sco < 0.0001 else f"{p_sco:.4f}",
-            "Tingkat Signifikansi": "Alfa = 0.01",
-            "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)"
-        },
-        {
-            "Variabel Analisis": "Age (Usia)",
-            "F-Statistic": f"{f_age:.2f}",
-            "p-value": "< 0.0001" if p_age < 0.0001 else f"{p_age:.4f}",
-            "Tingkat Signifikansi": "Alfa = 0.01",
-            "Kesimpulan Statistik": "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)"
-        }
+    # 3 Tab Pembuktian Detail (Rapi dan Mudah Dipindai)
+    tab_k_segmen, tab_k_model, tab_k_anova = st.tabs([
+        "Detail 5 Kluster", "Komparasi 5 Algoritma", "Validasi Statistik ANOVA"
     ])
-    st.dataframe(df_anova, use_container_width=True, hide_index=True)
-    st.caption(
-        "Bukti Matematis: Nilai p-value < 0.0001 pada seluruh variabel membuktikan dengan tingkat keyakinan 99.9% bahwa ke-5 segmen pelanggan "
-        "bukan hasil kebetulan sampel acak, melainkan kelompok populasi yang terpisah secara nyata."
-    )
+
+    with tab_k_segmen:
+        deskripsi_karakteristik = {
+            "Sultan": "Pendapatan Tinggi, Pengeluaran Tinggi (Prioritas Utama / VIP)",
+            "Hemat": "Pendapatan Tinggi, Pengeluaran Rendah (Potensial untuk Dikonversi)",
+            "Konsumtif": "Pendapatan Rendah, Pengeluaran Tinggi (Sensitif Promo & Cicilan)",
+            "Hati-hati": "Pendapatan Rendah, Pengeluaran Rendah (Sensitif Harga & Diskon)",
+            "Seimbang": "Pendapatan Menengah, Pengeluaran Menengah (Segmen Mayoritas Reguler)"
+        }
+        tabel_ringkas_kluster = []
+        for cid in range(5):
+            sub_c = df[df["Cluster_ID"] == cid]
+            nama_pendek = nama_kluster[cid].split(" (")[0].replace("Kluster ", "")
+            tabel_ringkas_kluster.append({
+                "Kluster": f"Kluster {cid}",
+                "Nama Segmen": f"Kluster {nama_pendek}",
+                "Karakteristik Utama": deskripsi_karakteristik.get(nama_pendek, nama_kluster[cid]),
+                "Pusat Pendapatan": f"${centroids[cid][0]:.1f}k",
+                "Pusat Skor Belanja": f"{centroids[cid][1]:.1f}",
+                "Jumlah Anggota": f"{len(sub_c)} orang ({len(sub_c) / len(df) * 100:.1f}%)"
+            })
+        st.dataframe(pd.DataFrame(tabel_ringkas_kluster), use_container_width=True, hide_index=True)
+
+    with tab_k_model:
+        st.dataframe(
+            df_ringkasan_model[["Algoritma", "Paradigma", "Silhouette Score", "Davies-Bouldin", "Calinski-Harabasz", "Peringkat / Status"]],
+            use_container_width=True,
+            hide_index=True
+        )
+        st.caption(
+            f"Catatan: K-Means meraih Silhouette tertinggi ({sil_score:.3f}) dan Davies-Bouldin terbaik ({db_score:.3f}), "
+            f"sementara DBSCAN mengidentifikasi {n_outlier_dbscan} data anomali (noise) di luar kluster padat."
+        )
+
+    with tab_k_anova:
+        df_anova = pd.DataFrame([
+            {
+                "Variabel Analisis": "Annual Income (k$)",
+                "F-Statistic": f"{f_inc:.2f}",
+                "p-value": "< 0.0001" if p_inc < 0.0001 else f"{p_inc:.4f}",
+                "Tingkat Signifikansi": "Alfa = 0.01",
+                "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pendapatan Nyata)"
+            },
+            {
+                "Variabel Analisis": "Spending Score (1-100)",
+                "F-Statistic": f"{f_sco:.2f}",
+                "p-value": "< 0.0001" if p_sco < 0.0001 else f"{p_sco:.4f}",
+                "Tingkat Signifikansi": "Alfa = 0.01",
+                "Kesimpulan Statistik": "Tolak H0: Sangat Signifikan (Perbedaan Pola Belanja Nyata)"
+            },
+            {
+                "Variabel Analisis": "Age (Usia)",
+                "F-Statistic": f"{f_age:.2f}",
+                "p-value": "< 0.0001" if p_age < 0.0001 else f"{p_age:.4f}",
+                "Tingkat Signifikansi": "Alfa = 0.01",
+                "Kesimpulan Statistik": "Tolak H0: Signifikan (Perbedaan Profil Usia Nyata)"
+            }
+        ])
+        st.dataframe(df_anova, use_container_width=True, hide_index=True)
+        st.caption(
+            "Bukti Matematis: Nilai p-value < 0.0001 pada seluruh variabel membuktikan dengan tingkat keyakinan 99,9% bahwa ke-5 segmen pelanggan "
+            "bukan hasil kebetulan sampel acak, melainkan kelompok populasi yang terpisah secara nyata."
+        )
 
     st.divider()
 
-    st.subheader("Keterbatasan Analisis & Saran Pengembangan")
-    st.write(
-        "- **Keterbatasan Dimensi & Ukuran Sampel**: Analisis saat ini berfokus pada 200 sampel historis dengan variabel finansial utama (Income dan Spending Score). Penambahan fitur frekuensi kunjungan atau nilai transaksi aktual dapat memperkaya profil segmen.\n"
-        "- **Sifat Dinamis & Re-Clustering Berkala**: Perilaku belanja pelanggan dapat berubah seiring waktu (misalnya saat musim liburan atau perubahan ekonomi), sehingga klusterisasi ulang (*re-clustering*) pada dataset transaksi terbaru direkomendasikan dilakukan secara periodik (kuartalan/tahunan)."
-    )
+    # Keterbatasan & Saran Terstruktur dalam 2 Kolom Seimbang
+    col_ks1, col_ks2 = st.columns(2)
+    with col_ks1:
+        with st.container(border=True):
+            st.subheader("Keterbatasan Penelitian")
+            st.write(
+                "- **Cakupan Fitur & Sampel**: Model saat ini berbasis 200 sampel historis dengan dua variabel utama (*Annual Income* dan *Spending Score*).\n"
+                "- **Perubahan Perilaku Musiman**: Kebiasaan belanja pengunjung bersifat dinamis mengikuti tren musiman, hari raya, dan kondisi ekonomi.\n"
+                "- **Data Non-Transaksional**: Belum mencakup detail kategori tenant yang paling sering dikunjungi tiap segmen."
+            )
+    with col_ks2:
+        with st.container(border=True):
+            st.subheader("Saran Pengembangan & Operasional")
+            st.write(
+                "- **Saran Data (RFM)**: Tambahkan fitur *Recency* (terakhir berkunjung), *Frequency* (jumlah kunjungan), dan nominal transaksi aktual.\n"
+                "- **Saran Operasional**: Jalankan *re-clustering* berkala (tiap kuartal) menggunakan menu **Segmentasi Batch (CSV)** saat data transaksi baru terkumpul.\n"
+                "- **Saran Prioritas Bisnis**: Pertahankan loyalitas **Kluster Sultan (19,5%)** lewat layanan VIP dan jalankan kampanye konversi untuk **Kluster Hemat (17,5%)**."
+            )
 
     st.divider()
 
-    # Unduh Ringkasan Laporan Analisis
+    # Unduh Ringkasan Laporan Analisis Lengkap
     st.subheader("Unduh Dokumen Laporan Analisis")
-    st.caption("Unduh laporan ringkasan eksekutif hasil segmentasi dan komparasi 5 algoritma dalam format teks.")
+    st.caption("Unduh laporan ringkasan eksekutif lengkap mencakup kelayakan data, komparasi 5 algoritma, uji ANOVA, profil 5 kluster, dan efisiensi ROI.")
 
     teks_laporan = (
         "LAPORAN SEGMENTASI PELANGGAN PUSAT PERBELANJAAN (MALL CUSTOMERS)\n"
         "Komparasi 5 Algoritma Machine Learning Unsupervised\n"
         "Dataset: Mall_Customers.csv (200 records)\n"
-        "Tim Peneliti: Kelompok 6 - Universitas Pamulang\n"
+        "Tim Peneliti: Kelompok 6 (05TPLP015) - Universitas Pamulang\n"
         "============================================================\n\n"
-        "1. METRIK KOMPARASI 5 MODEL:\n"
+        "1. UJI KELAYAKAN & PENENTUAN KLUSTER:\n"
+        f"- Hopkins Statistic (Tendensi Kluster): {hopkins_score:.3f} (Layak, ambang > 0.70)\n"
+        f"- Jumlah Kluster Optimal: K=5 (WCSS Elbow={inertia:,.1f})\n"
+        f"- Efisiensi Anggaran Promosi ROI: Hemat {efisiensi_roi:.1f}% (Fokus {n_prioritas} pelanggan Sultan & Konsumtif)\n\n"
+        "2. METRIK KOMPARASI 5 MODEL:\n"
     )
     for _, r in df_ringkasan_model.iterrows():
         teks_laporan += f"- {r['Algoritma']}: Silhouette={r['Silhouette Score']}, Davies-Bouldin={r['Davies-Bouldin']}, CH={r['Calinski-Harabasz']} ({r['Peringkat / Status']})\n"
 
     teks_laporan += (
-        f"\nModel Terbaik: K-Means (Silhouette={sil_score:.3f}, Davies-Bouldin={db_score:.3f}, WCSS={inertia:,.1f})\n\n"
-        "2. KOORDINAT TITIK PUSAT (CENTROIDS K-MEANS):\n"
+        f"\nModel Terbaik: K-Means (Silhouette={sil_score:.3f}, Davies-Bouldin={db_score:.3f}, CH={ch_score:.1f})\n\n"
+        "3. VALIDASI STATISTIK INFERENSIAL (ONE-WAY ANOVA):\n"
+        f"- Annual Income (k$): F={f_inc:.2f}, p-value < 0.0001 (Sangat Signifikan)\n"
+        f"- Spending Score (1-100): F={f_sco:.2f}, p-value < 0.0001 (Sangat Signifikan)\n"
+        f"- Age (Usia): F={f_age:.2f}, p-value < 0.0001 (Signifikan)\n\n"
+        "4. KOORDINAT TITIK PUSAT & PROFIL 5 KLUSTER (K-MEANS):\n"
     )
     for idx, c in enumerate(centroids):
         sub_c = df[df["Cluster_ID"] == idx]
-        teks_laporan += f"- {nama_kluster[idx]}: Income=${c[0]:.1f}k, Spending Score={c[1]:.1f} (Anggota: {len(sub_c)} orang, {len(sub_c)/len(df)*100:.1f}%)\n"
+        teks_laporan += f"- Kluster {idx} ({nama_kluster[idx]}): Income=${c[0]:.1f}k, Spending Score={c[1]:.1f} | Anggota: {len(sub_c)} orang ({len(sub_c)/len(df)*100:.1f}%)\n"
 
     teks_laporan += (
-        "\n3. REKOMENDASI STRATEGI BISNIS:\n"
+        "\n5. REKOMENDASI STRATEGI BISNIS:\n"
         "- Kluster Sultan: Layanan VIP, program loyalitas eksklusif, merchant premium.\n"
         "- Kluster Hemat: Produk investasi, paket bundling jangka panjang, nilai fungsional.\n"
-        "- Kluster Konsumtif: Flash sale rutin, cashback transaksi, program rewards poin.\n"
-        "- Kluster Hati-hati: Diskon produk kebutuhan pokok, cicilan 0%, bebas biaya parkir.\n"
+        "- Kluster Konsumtif: Flash sale rutin, cashback transaksi, program rewards poin, cicilan 0%.\n"
+        "- Kluster Hati-hati: Diskon produk kebutuhan pokok, bazar cuci gudang, bebas biaya parkir.\n"
         "- Kluster Seimbang: Promo musiman hari libur/gajian, produk terpopuler.\n"
     )
 
     st.download_button(
-        label="Unduh Ringkasan Laporan (.txt)",
+        label="Unduh Ringkasan Laporan Lengkap (.txt)",
         data=teks_laporan.encode("utf-8"),
         file_name="laporan_komparasi_clustering_mall.txt",
         mime="text/plain"
